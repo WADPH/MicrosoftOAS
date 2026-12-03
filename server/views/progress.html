@@ -63,7 +63,23 @@
         Click an asset to toggle its delivery status.
       </div>
 
-      <div id="progressList" class="progressList"></div>
+      <div id="progressList" class="progressList" aria-busy="true">
+        <!-- Loading skeleton: replaced by progress.js on first render -->
+        <div class="skeletonCard" aria-hidden="true">
+          <div class="skeletonHeader"><span class="skel skelTitle"></span><span class="skel skelPill"></span></div>
+          <div class="skeletonSteps"><span class="skel skelDot"></span><span class="skel skelLine"></span><span class="skel skelDot"></span><span class="skel skelLine"></span><span class="skel skelDot"></span><span class="skel skelLine"></span><span class="skel skelDot"></span></div>
+          <span class="skel skelText"></span>
+        </div>
+        <div class="skeletonCard" aria-hidden="true">
+          <div class="skeletonHeader"><span class="skel skelTitle" style="width: 34%"></span><span class="skel skelPill"></span></div>
+          <div class="skeletonSteps"><span class="skel skelDot"></span><span class="skel skelLine"></span><span class="skel skelDot"></span><span class="skel skelLine"></span><span class="skel skelDot"></span><span class="skel skelLine"></span><span class="skel skelDot"></span></div>
+          <span class="skel skelText" style="width: 48%"></span>
+        </div>
+        <div class="skeletonCard skeletonCollapsed" aria-hidden="true">
+          <div class="skeletonHeader"><span class="skel skelTitle" style="width: 22%"></span><span class="skel skelPill"></span></div>
+        </div>
+        <span class="srOnly">Loading tasks…</span>
+      </div>
     </main>
     <script src="/progress.js"></script>
   </body>

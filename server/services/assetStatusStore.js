@@ -78,6 +78,32 @@ function getTaskAssetStatuses(taskId) {
 }
 
 /**
+ * Get statuses for many tasks at once (reads the store a single time)
+ * @param {string[]} taskIds
+ * @returns {Object} Map of taskId -> { assetName -> status }
+ */
+function getAssetStatusesForTasks(taskIds) {
+  const store = readStore();
+  const entries = Object.entries(store);
+  const result = {};
+
+  for (const rawId of taskIds || []) {
+    const taskId = String(rawId || "").trim();
+    if (!taskId) continue;
+    const prefix = `${taskId}_`;
+    const statuses = {};
+    for (const [key, value] of entries) {
+      if (key.startsWith(prefix)) {
+        statuses[key.substring(prefix.length)] = String(value || ASSET_STATUS.PENDING).toLowerCase();
+      }
+    }
+    result[taskId] = statuses;
+  }
+
+  return result;
+}
+
+/**
  * Set status for a specific asset
  * @param {string} taskId
  * @param {string} assetName
@@ -139,6 +165,7 @@ module.exports = {
   ASSET_STATUS,
   getAssetStatus,
   getTaskAssetStatuses,
+  getAssetStatusesForTasks,
   setAssetStatus,
   toggleAssetStatus,
   deleteAssetStatus,

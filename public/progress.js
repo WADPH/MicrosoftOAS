@@ -9,6 +9,7 @@ const state = {
   tasks: [],
   assetStatuses: {}, // Map of taskId -> { assetName -> status }
   userRole: null, // 'admin' or 'spectator'
+  rolePromise: null,
   isLoading: false
 };
 
@@ -87,6 +88,7 @@ function renderRoadmap(stage) {
 function renderTasks(tasks) {
   const list = byId("progressList");
   if (!list) return;
+  list.removeAttribute("aria-busy");
   const previousOpenStateById = new Map(
     Array.from(list.querySelectorAll("details.progressTaskCard[data-task-id]"))
       .map((node) => [String(node.getAttribute("data-task-id") || "").trim(), node.hasAttribute("open")])
@@ -186,6 +188,17 @@ async function loadAssetStatuses(taskId) {
   }
 }
 
+// One request for every task's statuses; null if the endpoint is unavailable
+async function fetchAllAssetStatuses() {
+  try {
+    const result = await api("/progress/assets/statuses");
+    return result.ok && result.statuses ? result.statuses : null;
+  } catch (error) {
+    console.error("Failed to load asset statuses in batch:", error.message);
+    return null;
+  }
+}
+
 async function loadAllAssetStatuses(tasks) {
   const promises = tasks.map((task) => loadAssetStatuses(String(task.id || "").trim()));
   await Promise.all(promises);
@@ -241,12 +254,18 @@ async function loadProgress() {
   state.isLoading = true;
   
   try {
-    const data = await api("/progress/tasks");
+    // Tasks and asset statuses in parallel (was: tasks, then one request per task)
+    const [data, statuses] = await Promise.all([api("/progress/tasks"), fetchAllAssetStatuses()]);
     state.tasks = Array.isArray(data) ? data : [];
-    
-    // Load asset statuses for all tasks
-    await loadAllAssetStatuses(state.tasks);
-    
+
+    if (statuses) {
+      state.assetStatuses = statuses;
+    } else {
+      await loadAllAssetStatuses(state.tasks); // fallback: per-task requests
+    }
+
+    // The role decides whether asset pills are clickable
+    await state.rolePromise;
     renderTasks(state.tasks);
   } finally {
     state.isLoading = false;
@@ -286,8 +305,8 @@ function updateUIBasedOnRole() {
 async function init() {
   initTheme();
   initNavigation();
-  await loadUserRole();
-  updateUIBasedOnRole();
+  // Role and data load in parallel; loadProgress waits for the role before rendering
+  state.rolePromise = loadUserRole().then(updateUIBasedOnRole);
   await loadProgress();
   setInterval(() => {
     loadProgress().catch(() => {});
@@ -302,6 +321,7 @@ async function init() {
 init().catch((error) => {
   const list = byId("progressList");
   if (list) {
+    list.removeAttribute("aria-busy");
     list.innerHTML = `<div class="managerEmpty">Failed to load tasks: ${esc(error.message)}</div>`;
   }
 });

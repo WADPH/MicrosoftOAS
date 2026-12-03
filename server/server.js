@@ -22,6 +22,7 @@ const csrfProtection = require("./middleware/csrfProtection");
 const { getTasksByType, toPublicTask } = require("./services/taskStore");
 const {
   getTaskAssetStatuses,
+  getAssetStatusesForTasks,
   getAssetStatus,
   setAssetStatus,
   toggleAssetStatus
@@ -118,6 +119,12 @@ app.get("/progress/tasks", requireAuth, requireProgressAccess, (req, res) => {
 });
 
 // Asset status endpoints - read access for both admin and spectator
+// Batch: statuses for every onboarding task in one request (one store read)
+app.get("/progress/assets/statuses", requireAuth, requireProgressAccess, (req, res) => {
+  const taskIds = getTasksByType("onboarding").map((task) => String(task?.id || "").trim());
+  res.json({ ok: true, statuses: getAssetStatusesForTasks(taskIds) });
+});
+
 app.get("/progress/assets/:taskId/statuses", requireAuth, requireProgressAccess, (req, res) => {
   const taskId = String(req.params.taskId || "").trim();
   if (!taskId) {

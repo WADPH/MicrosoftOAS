@@ -1088,7 +1088,9 @@ body[data-theme="light"] .logoDark { display: none !important; }
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  /* Details grow up to a comfortable reading width; any extra room on wide
+     screens / zoomed-out pages goes to the task list instead of empty space. */
+  grid-template-columns: minmax(300px, 1fr) minmax(0, 1240px);
   gap: 16px;
   overflow: hidden;
 }
@@ -1586,7 +1588,6 @@ body[data-theme="light"] .logoDark { display: none !important; }
 
 .tabPane {
   display: none;
-  max-width: 920px;
 }
 
 .tabPane.active {
@@ -3127,6 +3128,54 @@ body[data-theme="light"] .logoDark { display: none !important; }
 
 .progressList > .managerEmpty {
   padding: 48px 16px;
+}
+
+/* Loading skeleton (progress page) */
+.skeletonCard {
+  display: grid;
+  gap: 18px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.skeletonCollapsed {
+  gap: 0;
+}
+
+.skeletonHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.skeletonSteps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6%;
+}
+
+.skel {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-3) 0%, var(--surface-2) 40%, var(--surface-3) 80%);
+  background-size: 300% 100%;
+  animation: skeletonShimmer 1.4s ease-in-out infinite;
+}
+
+.skelTitle { width: 28%; height: 14px; }
+.skelPill { width: 88px; height: 20px; border-radius: 999px; }
+.skelDot { width: 28px; height: 28px; border-radius: 999px; flex: none; }
+.skelLine { flex: 1; height: 2px; border-radius: 2px; }
+.skelText { width: 60%; height: 12px; }
+
+@keyframes skeletonShimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: 0 0; }
 }
 
 /* Legacy containers (kept for compatibility) */
