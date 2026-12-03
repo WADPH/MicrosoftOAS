@@ -4,219 +4,223 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>OAS HR</title>
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem("theme") || "light";
+          document.documentElement.setAttribute("data-theme", theme === "dark" ? "dark" : "light");
+        } catch (e) {
+          document.documentElement.setAttribute("data-theme", "light");
+        }
+      })();
+    </script>
     <link rel="stylesheet" href="/styles.css" />
     <link rel="icon" type="image/png" href="/images/favicon.png" />
   </head>
-  <body>
-    <div class="container">
-      <div class="topbar">
-        <div class="topbarLeft">
-          <a href="/" class="topbarBrand" aria-label="Home">
-            <img class="logoLight" src="/images/oas-light.png" alt="OAS" />
-            <img class="logoDark" src="/images/oas.png" alt="OAS" />
-          </a>
+  <body class="pageScroll">
+    <header class="topbar">
+      <div class="topbarLeft">
+        <a href="/" class="topbarBrand" aria-label="Home">
+          <img class="logoLight" src="/images/oas-light.png" alt="OAS" />
+          <img class="logoDark" src="/images/oas.png" alt="OAS" />
+        </a>
+      </div>
+      <div class="topbarRight">
+        <button id="hrProgressBtn" class="ghost navBtn" type="button">Progress</button>
+        <div class="separator"></div>
+        <button id="themeBtn" class="iconBtn" type="button" aria-label="Toggle theme" title="Toggle theme">
+          <svg class="icon iconSun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="icon iconMoon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <div class="separator"></div>
+        <div class="userGroup">
+          <div class="userEmail" id="hrUserEmail">-</div>
+          <button id="hrLogoutBtn" class="iconBtn" type="button" aria-label="Sign out" title="Sign out">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
+          </button>
         </div>
-        <div class="topbarRight">
-          <div class="toolbarGroup">
-            <button id="hrProgressBtn" class="ghost small" type="button">Progress</button>
-            <div class="toolbarLabel">Theme</div>
-            <button id="themeBtn" class="iconBtn" type="button" aria-label="Toggle theme" title="Toggle theme">
-              <span class="icon sun" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5">
-                  <path d="M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12Z" />
-                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-                </svg>
-              </span>
-              <span class="icon moon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5">
-                  <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8Z" />
-                </svg>
-              </span>
-            </button>
-          </div>
-          <div class="toolbarGroup userGroup">
-            <div class="toolbarLabel" id="hrUserEmail">-</div>
-            <div class="separator"></div>
-            <button id="hrLogoutBtn" class="logoutBtn" type="button" title="Logout">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5m5 5H9" />
-              </svg>
-            </button>
-          </div>
+      </div>
+    </header>
+
+    <main class="page pageNarrow" aria-live="polite">
+      <div class="pageHeader">
+        <div>
+          <h1>HR requests</h1>
+          <p class="meta">Create onboarding and offboarding requests</p>
         </div>
       </div>
 
-      <section class="progressScreen" aria-live="polite">
-       <div class="progressCard hrCard">
-        <h2>HR Requests</h2>
+      <div class="tasksTabs segmented segmentedWide">
+        <button id="hrTabOnboardingBtn" class="ghost small active" type="button">Onboarding</button>
+        <button id="hrTabOffboardingBtn" class="ghost small" type="button">Offboarding</button>
+      </div>
 
-        <div class="tasksTabs">
-          <button id="hrTabOnboardingBtn" class="ghost small active" type="button">Onboarding</button>
-          <button id="hrTabOffboardingBtn" class="ghost small" type="button">Offboarding</button>
+      <div id="hrOnboardingForm" class="sectionCard">
+        <div class="sectionHeader">
+          <h3>New onboarding request</h3>
+          <p class="metaSmall">Submit a new employee for onboarding</p>
         </div>
 
-        <div id="hrOnboardingForm" class="sectionCard">
-          <div class="sectionHeader">
-            <h3>New Onboarding Request</h3>
-            <p class="metaSmall">Submit a new employee for onboarding</p>
-          </div>
+        <div class="field">
+          <label for="hrFullName">Full name</label>
+          <input id="hrFullName" type="text" placeholder="Name Surname" />
+        </div>
 
+        <div class="grid2">
           <div class="field">
-            <label for="hrFullName">Name Surname</label>
-            <input id="hrFullName" type="text" />
+            <label for="hrOnboardingCompany">Company</label>
+            <select id="hrOnboardingCompany"></select>
           </div>
+          <div class="field">
+            <label for="hrPosition">Position</label>
+            <select id="hrPositionSelect" class="hidden"></select>
+            <input id="hrPosition" type="text" />
+          </div>
+        </div>
 
+        <div class="grid2">
+          <div class="field">
+            <label for="hrPhone">Mobile number</label>
+            <input id="hrPhone" type="text" />
+          </div>
+          <div class="field">
+            <label for="hrStartDate">Start date</label>
+            <input id="hrStartDate" type="date" autocomplete="off" />
+          </div>
+        </div>
+
+        <div id="hrPtoFields" class="ptoGroup hidden">
+          <h4>PTO</h4>
+          <div class="field">
+            <label for="hrFullNameAzerbaijani">Full name (Azerbaijani) <span class="labelHint">optional</span></label>
+            <input id="hrFullNameAzerbaijani" type="text" maxlength="100" />
+          </div>
           <div class="grid2">
             <div class="field">
-              <label for="hrOnboardingCompany">Company</label>
-              <select id="hrOnboardingCompany"></select>
+              <label for="hrResidency">Residency</label>
+              <select id="hrResidency">
+                <option value="">Select residency</option>
+                <option value="true">Resident</option>
+                <option value="false">Non-Resident</option>
+              </select>
             </div>
             <div class="field">
-              <label for="hrPosition">Position</label>
-              <select id="hrPositionSelect" class="hidden"></select>
-              <input id="hrPosition" type="text" />
+              <label for="hrLeaveDate">Contract end date <span class="labelHint">fixed-term only</span></label>
+              <input id="hrLeaveDate" type="date" autocomplete="off" />
             </div>
           </div>
-
-          <div class="grid2">
-            <div class="field">
-              <label for="hrPhone">Mobile Number</label>
-              <input id="hrPhone" type="text" />
-            </div>
-            <div class="field">
-              <label for="hrStartDate">Date</label>
-              <input id="hrStartDate" type="date" autocomplete="off" />
-            </div>
-          </div>
-
-          <div id="hrPtoFields" class="ptoGroup hidden">
-            <h4>PTO</h4>
-            <div class="field">
-              <label for="hrFullNameAzerbaijani">Full Name (Azerbaijani)</label>
-              <input id="hrFullNameAzerbaijani" type="text" maxlength="100" placeholder="Optional" />
-            </div>
-            <div class="grid2">
-              <div class="field">
-                <label for="hrResidency">Residency</label>
-                <select id="hrResidency">
-                  <option value="">Select residency</option>
-                  <option value="true">Resident</option>
-                  <option value="false">Non-Resident</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="hrLeaveDate">Contract end date (fixed-term only)</label>
-                <input id="hrLeaveDate" type="date" autocomplete="off" />
-              </div>
-            </div>
-          </div>
-
-          <div class="field">
-            <label for="hrManager">Line Manager</label>
-            <div class="inlineRow">
-              <input id="hrManager" class="inlineRowFill" type="text" readonly placeholder="Not selected" />
-              <button id="hrChooseManagerBtn" type="button" class="ghost small" disabled>Choose</button>
-            </div>
-          </div>
-
-          <div id="hrOnboardingTeamsSection" class="hidden">
-            <div class="sectionDivider"></div>
-            <div class="field">
-              <label for="hrOnboardingTeamsNote">Teams Notification</label>
-              <textarea id="hrOnboardingTeamsNote" rows="3" placeholder="Optional message (no mentions required)"></textarea>
-            </div>
-            <div id="hrOnboardingMentions" class="mentionList"></div>
-            <div class="field">
-              <div class="inlineRow">
-                <button id="hrAddOnboardingMentionBtn" type="button" class="ghost small">Add mention</button>
-                <button id="hrSaveOnboardingDefaultBtn" type="button" class="ghost small">Save as Default</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="actions">
-            <button id="hrOnboardingSubmitBtn" type="button" class="primary">Create Onboarding Task</button>
-          </div>
-          <p id="hrOnboardingStatus" class="meta"></p>
         </div>
 
-        <div id="hrOffboardingForm" class="sectionCard hidden">
-          <div class="sectionHeader">
-            <h3>New Offboarding Request</h3>
-            <p class="metaSmall">Submit a departing employee for offboarding</p>
+        <div class="field">
+          <label for="hrManager">Line manager</label>
+          <div class="managerRow">
+            <input id="hrManager" type="text" readonly placeholder="Not selected" />
+            <button id="hrChooseManagerBtn" type="button" class="ghost" disabled>Choose</button>
           </div>
-
-          <div class="field">
-            <label for="hrOffboardingCompany">Company</label>
-            <select id="hrOffboardingCompany"></select>
-          </div>
-
-          <div class="field">
-            <label>Employee</label>
-            <div class="inlineRow">
-              <div id="hrOffboardingEmployee" class="managerEmpty inlineRowFill">Not selected</div>
-              <button id="hrChooseEmployeeBtn" type="button" class="ghost small" disabled>Choose Employee</button>
-            </div>
-          </div>
-
-          <div class="field">
-            <label for="hrOffboardingDate">Date</label>
-            <input id="hrOffboardingDate" type="date" autocomplete="off" />
-          </div>
-
-          <div id="hrOffboardingTeamsSection" class="hidden">
-            <div class="sectionDivider"></div>
-            <div class="field">
-              <label for="hrOffboardingTeamsNote">Teams Notification</label>
-              <textarea id="hrOffboardingTeamsNote" rows="3" placeholder="Optional message (no mentions required)"></textarea>
-            </div>
-            <div id="hrOffboardingMentions" class="mentionList"></div>
-            <div class="field">
-              <div class="inlineRow">
-                <button id="hrAddOffboardingMentionBtn" type="button" class="ghost small">Add mention</button>
-                <button id="hrSaveOffboardingDefaultBtn" type="button" class="ghost small">Save as Default</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="actions">
-            <button id="hrOffboardingSubmitBtn" type="button" class="primary">Create Offboarding Task</button>
-          </div>
-          <p id="hrOffboardingStatus" class="meta"></p>
         </div>
-       </div>
-      </section>
-    </div>
+
+        <div id="hrOnboardingTeamsSection" class="teamsSection hidden">
+          <h4>Teams notification</h4>
+          <div class="field">
+            <label for="hrOnboardingTeamsNote">Message <span class="labelHint">optional</span></label>
+            <textarea id="hrOnboardingTeamsNote" rows="3" placeholder="Mentions are not required"></textarea>
+          </div>
+          <div id="hrOnboardingMentions" class="mentionList"></div>
+          <div class="inlineRow">
+            <button id="hrAddOnboardingMentionBtn" type="button" class="ghost small withIcon">
+              <svg class="icon iconSm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+              Add mention
+            </button>
+            <button id="hrSaveOnboardingDefaultBtn" type="button" class="ghost small">Save as default</button>
+          </div>
+        </div>
+
+        <div class="actions formActions">
+          <p id="hrOnboardingStatus" class="meta actionsStatus" aria-live="polite"></p>
+          <button id="hrOnboardingSubmitBtn" type="button" class="primary">Create onboarding task</button>
+        </div>
+      </div>
+
+      <div id="hrOffboardingForm" class="sectionCard hidden">
+        <div class="sectionHeader">
+          <h3>New offboarding request</h3>
+          <p class="metaSmall">Submit a departing employee for offboarding</p>
+        </div>
+
+        <div class="field">
+          <label for="hrOffboardingCompany">Company</label>
+          <select id="hrOffboardingCompany"></select>
+        </div>
+
+        <div class="field">
+          <label>Employee</label>
+          <div class="employeePick">
+            <div id="hrOffboardingEmployee" class="managerEmpty">Not selected</div>
+            <button id="hrChooseEmployeeBtn" type="button" class="ghost" disabled>Choose employee</button>
+          </div>
+        </div>
+
+        <div class="field fieldNarrow">
+          <label for="hrOffboardingDate">Date</label>
+          <input id="hrOffboardingDate" type="date" autocomplete="off" />
+        </div>
+
+        <div id="hrOffboardingTeamsSection" class="teamsSection hidden">
+          <h4>Teams notification</h4>
+          <div class="field">
+            <label for="hrOffboardingTeamsNote">Message <span class="labelHint">optional</span></label>
+            <textarea id="hrOffboardingTeamsNote" rows="3" placeholder="Mentions are not required"></textarea>
+          </div>
+          <div id="hrOffboardingMentions" class="mentionList"></div>
+          <div class="inlineRow">
+            <button id="hrAddOffboardingMentionBtn" type="button" class="ghost small withIcon">
+              <svg class="icon iconSm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+              Add mention
+            </button>
+            <button id="hrSaveOffboardingDefaultBtn" type="button" class="ghost small">Save as default</button>
+          </div>
+        </div>
+
+        <div class="actions formActions">
+          <p id="hrOffboardingStatus" class="meta actionsStatus" aria-live="polite"></p>
+          <button id="hrOffboardingSubmitBtn" type="button" class="primary">Create offboarding task</button>
+        </div>
+      </div>
+    </main>
 
     <div id="hrUserModal" class="modal hidden" aria-hidden="true">
       <div id="hrUserModalOverlay" class="modalOverlay"></div>
       <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="hrUserModalTitle">
         <div class="modalHeader">
           <div>
-            <h3 id="hrUserModalTitle">Choose User</h3>
-            <p class="metaSmall">Search tenant users by name or email.</p>
+            <h3 id="hrUserModalTitle">Choose user</h3>
+            <p class="metaSmall">Search tenant users by name or email</p>
           </div>
-          <button id="hrUserModalClose" type="button" aria-label="Close">×</button>
+          <button id="hrUserModalClose" class="modalClose" type="button" aria-label="Close">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
         <div class="field">
-          <label for="hrUserSearch">Search users</label>
-          <input id="hrUserSearch" type="search" placeholder="Type name or email" />
+          <label for="hrUserSearch" class="srOnly">Search users</label>
+          <input id="hrUserSearch" type="search" class="searchInput" placeholder="Name or email" />
         </div>
         <div id="hrUserList" class="managerList"></div>
-        <p id="hrUserModalError" class="meta"></p>
+        <p id="hrUserModalError" class="meta errorText"></p>
       </div>
     </div>
 
     <div id="hrSuccessModal" class="modal hidden" aria-hidden="true">
       <div id="hrSuccessModalOverlay" class="modalOverlay"></div>
-      <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="hrSuccessModalTitle">
+      <div class="modalContent modalSm" role="dialog" aria-modal="true" aria-labelledby="hrSuccessModalTitle">
         <div class="progressComplete">
-          <div class="completeIcon hrSuccessIcon">✓</div>
-          <h4 id="hrSuccessModalTitle">Task Created</h4>
+          <div class="completeIcon hrSuccessIcon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          </div>
+          <h4 id="hrSuccessModalTitle">Task created</h4>
           <p id="hrSuccessModalMessage" class="metaSmall"></p>
         </div>
         <div class="actions">
-          <button id="hrSuccessModalClose" type="button" class="primary pushRight">Close</button>
+          <button id="hrSuccessModalClose" type="button" class="primary pushRight">Done</button>
         </div>
       </div>
     </div>

@@ -18,106 +18,89 @@
     <link rel="icon" type="image/png" href="./images/favicon.png">
   </head>
   <body>
+    <!-- ============ Login ============ -->
     <div id="loginScreen" class="loginScreen hidden">
       <div class="loginBox">
         <h1 class="loginBrand">
-          <img src="/images/icon-outline-dark.png" alt="Onboarding Automation System" />
+          <img class="logoLight" src="/images/oas-light.png" alt="OAS" />
+          <img class="logoDark" src="/images/oas.png" alt="OAS" />
         </h1>
-        <p class="loginMeta"> </p>
-        <button id="microsoftLoginBtn" class="primary" type="button">
+        <p class="loginTitle">Onboarding &amp; Offboarding Automation</p>
+        <p class="loginMeta">Sign in with your work account to continue.</p>
+        <button id="microsoftLoginBtn" class="primary loginBtn" type="button">
+          <svg class="msLogo" viewBox="0 0 21 21" width="16" height="16" aria-hidden="true">
+            <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+            <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+            <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+            <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+          </svg>
           Sign in with Microsoft
         </button>
       </div>
     </div>
 
+    <!-- ============ App ============ -->
     <div id="appScreen" class="appScreen hidden">
-      <div class="container">
-        <div class="topbar">
-          <div class="topbarLeft">
-            <a href="/" class="topbarBrand" aria-label="Home">
-              <img class="logoLight" src="/images/oas-light.png" alt="OAS" />
-              <img class="logoDark" src="/images/oas.png" alt="OAS" />
-            </a>
-          </div>
-          <div class="topbarRight">
-            <div class="toolbarGroup">
-              <button id="progressToggleBtn" class="ghost small" type="button">Progress</button>
-              <div class="toolbarLabel">Theme</div>
-              <button id="themeBtn" class="iconBtn" type="button" aria-label="Toggle theme" title="Toggle theme">
-                <span class="icon sun" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12Z" />
-                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-                  </svg>
-                </span>
-                <span class="icon moon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8Z" />
-                  </svg>
-                </span>
-              </button>
-              <button id="settingsBtn" class="iconBtn" type="button" aria-label="Open settings" title="Open settings">
-                <span class="icon gear active" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
-                    <circle cx="12" cy="12" r="3"/>
-<path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5h.1a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.5 1Z"/>
-                    <circle cx="12" cy="12" r="3.1" />
-                  </svg>
-                </span>
-              </button>
-            </div>
-            <div class="toolbarGroup userGroup">
-              <div class="toolbarLabel" id="userEmail">-</div>
-              <div class="separator"></div>
-              <button id="logoutBtn" class="logoutBtn" type="button" title="Logout">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5m5 5H9" />
-                </svg>
-              </button>
-            </div>
+      <header class="topbar">
+        <div class="topbarLeft">
+          <a href="/" class="topbarBrand" aria-label="Home">
+            <img class="logoLight" src="/images/oas-light.png" alt="OAS" />
+            <img class="logoDark" src="/images/oas.png" alt="OAS" />
+          </a>
+        </div>
+        <div class="topbarRight">
+          <button id="progressToggleBtn" class="ghost navBtn" type="button">Progress</button>
+          <div class="separator"></div>
+          <button id="themeBtn" class="iconBtn" type="button" aria-label="Toggle theme" title="Toggle theme">
+            <svg class="icon iconSun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg class="icon iconMoon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+          <button id="settingsBtn" class="iconBtn" type="button" aria-label="Open settings" title="Settings">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+          <div class="separator"></div>
+          <div class="userGroup">
+            <div class="userEmail" id="userEmail">-</div>
+            <button id="logoutBtn" class="iconBtn" type="button" aria-label="Sign out" title="Sign out">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
+            </button>
           </div>
         </div>
+      </header>
 
+      <main class="container">
         <div class="layout">
-          <section class="panel">
-            <div class="panelHeader">
-              <div class="tasksTabs">
+          <!-- ===== Task list ===== -->
+          <section class="panel listPanel">
+            <div class="panelHeader listHeader">
+              <div class="tasksTabs segmented" role="tablist">
                 <button id="tabOnboardingBtn" class="ghost small active" type="button">Onboarding</button>
                 <button id="tabOffboardingBtn" class="ghost small" type="button">Offboarding</button>
               </div>
-              <div class="inlineRow">
-                <button id="sortFilterBtn" class="ghost inlineIconBtn" type="button" aria-label="Sort & Filter" title="Sort & Filter">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <path d="M4 6h16M7 12h10M10 18h4" />
-                  </svg>
-                </button>
-                <button id="refreshBtn" class="ghost inlineIconBtn" type="button" aria-label="Refresh" title="Refresh">
-                  <svg viewBox="0 0 28 30" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <path d="M20 5v6h-6" />
-                    <path d="M20 11a8 8 0 1 0 2 5.3" />
-                  </svg>
-                </button>
-                <button id="onboardingNewBtn" class="ghost inlineIconBtn" type="button" aria-label="New" title="New">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <path d="M12 5v14M5 12h14" />
-                  </svg>
-                </button>
-                <button id="offboardingSortFilterBtn" class="ghost inlineIconBtn hidden" type="button" aria-label="Sort & Filter" title="Sort & Filter">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <path d="M4 6h16M7 12h10M10 18h4" />
-                  </svg>
-                </button>
-                <button id="offboardingRefreshBtn" class="ghost inlineIconBtn hidden" type="button" aria-label="Refresh" title="Refresh">
-                  <svg viewBox="0 0 28 30" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <path d="M20 5v6h-6" />
-                    <path d="M20 11a8 8 0 1 0 2 5.3" />
-                  </svg>
-                </button>
-                <button id="offboardingNewBtn" class="ghost inlineIconBtn hidden" type="button" aria-label="New" title="New">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <path d="M12 5v14M5 12h14" />
-                  </svg>
-                </button>
+              <div class="listToolbar">
+                <span class="listToolbarTitle">Tasks</span>
+                <div class="inlineRow">
+                  <button id="sortFilterBtn" class="ghost inlineIconBtn" type="button" aria-label="Sort & Filter" title="Sort & filter">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M7 12h10M10 18h4"/></svg>
+                  </button>
+                  <button id="refreshBtn" class="ghost inlineIconBtn" type="button" aria-label="Refresh" title="Refresh">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                  </button>
+                  <button id="onboardingNewBtn" class="primary small newBtn" type="button" aria-label="New task" title="New task">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+                    <span>New</span>
+                  </button>
+                  <button id="offboardingSortFilterBtn" class="ghost inlineIconBtn hidden" type="button" aria-label="Sort & Filter" title="Sort & filter">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M7 12h10M10 18h4"/></svg>
+                  </button>
+                  <button id="offboardingRefreshBtn" class="ghost inlineIconBtn hidden" type="button" aria-label="Refresh" title="Refresh">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                  </button>
+                  <button id="offboardingNewBtn" class="primary small newBtn hidden" type="button" aria-label="New task" title="New task">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+                    <span>New</span>
+                  </button>
+                </div>
               </div>
             </div>
             <ul id="taskList"></ul>
@@ -126,435 +109,430 @@
             </div>
           </section>
 
+          <!-- ===== Details ===== -->
           <section class="panel details">
-            <div class="panelHeader">
+            <div class="panelHeader detailsHeader">
               <h2 id="detailsTitle">Onboarding Details</h2>
               <div class="inlineRow">
-                <button id="openReminderModalBtn" class="ghost inlineIconBtn" type="button" aria-label="Set reminders" title="Set reminders">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <circle cx="12" cy="13" r="8" />
-                    <path d="M12 9v4l3 2" />
-                    <path d="M9 2h6" />
-                  </svg>
+                <button id="openReminderModalBtn" class="ghost inlineIconBtn" type="button" aria-label="Set reminders" title="Reminders">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
                 </button>
                 <div class="statusControls">
-                  <label for="taskStatusSelect" class="metaSmall">Status</label>
-                  <select id="taskStatusSelect"></select>
-                  <button id="taskStatusHelpBtn" class="ghost small" type="button" aria-label="Status help">?</button>
-                </div>
-              </div>
-            </div>
-            <div class="panelContent" id="detailsPanelContent">
-              <div id="onboardingDetails">
-              <!-- <div class="meta">ID: <span id="taskId">-</span></div> -->
-
-              <div class="sectionCard">
-              <div class="sectionHeader">
-              <h3>Employee</h3>
-              <p class="metaSmall">Identity and basic profile</p>
-            </div>
-            <div class="grid2">
-              <div class="field">
-                <label for="fullName">Name Surname</label>
-                <input id="fullName" type="text" />
-              </div>
-              <div class="field">
-                <label for="startDate">Start Date</label>
-                <input id="startDate" type="date" autocomplete="off" />
-              </div>
-
-              <div class="field">
-                <label for="firstName">First Name</label>
-                <input id="firstName" type="text" />
-              </div>
-              <div class="field">
-                <label for="lastName">Last Name</label>
-                <input id="lastName" type="text" />
-              </div>
-
-              <div class="field">
-                <label for="email">UPN / Email</label>
-                <input id="email" type="text" />
-              </div>
-              <div class="field">
-                <label for="companyDomain">Company Domain</label>
-                <select id="companyDomain"></select>
-              </div>
-
-              <div class="field">
-                <label for="company">Company (balance source)</label>
-                <select id="company"></select>
-              </div>
-              <div class="field">
-                <label for="position">Position</label>
-                <select id="positionSelect" class="hidden"></select>
-                <input id="position" type="text" />
-              </div>
-
-              <div class="field">
-                <label for="phone">Phone</label>
-                <input id="phone" type="text" />
-              </div>
-              <div class="field">
-                <label for="manager">Line Manager</label>
-                <div class="managerRow">
-                  <input id="manager" type="text" />
-                  <button id="changeManagerBtn" type="button" class="ghost small">Change</button>
-                </div>
-              </div>
-              <div class="field">
-                <label for="userTempPass">Password</label>
-                <div class="managerRow">
-                  <input id="userTempPass" type="password" autocomplete="new-password" />
-                  <button id="toggleUserTempPassBtn" type="button" class="ghost small" aria-label="Show password">Show</button>
-                </div>
-              </div>
-            </div>
-            <div id="ptoFields" class="ptoGroup hidden">
-              <h4>PTO</h4>
-              <div class="grid2">
-                <div class="field">
-                  <label for="isResident">Residency</label>
-                  <select id="isResident">
-                    <option value="">Not specified</option>
-                    <option value="true">Resident</option>
-                    <option value="false">Non-Resident</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="fullNameAzerbaijani">Full Name (Azerbaijani)</label>
-                  <input id="fullNameAzerbaijani" type="text" maxlength="100" />
-                </div>
-                <div class="field">
-                  <label for="leaveDate">Contract End Date</label>
-                  <input id="leaveDate" type="date" autocomplete="off" />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="sectionCard">
-            <div class="sectionHeader">
-              <h3>License</h3>
-              <p class="metaSmall">Assign from tenant or request via email</p>
-            </div>
-
-            <div class="licenseSeatsCard">
-              <div class="licenseSeatsHeader">
-                <span class="licenseSeatsLabel">Business Premium free seats</span>
-                <div class="licenseSeatsActions">
-                  <span id="userLicenseBadge" class="userLicenseBadge hidden"></span>
-                  <button id="manualLicenseAssignBtn" type="button" class="primary small hidden">Assign</button>
-                  <button id="refreshLicensesBtn" class="ghost inlineIconBtn" type="button" aria-label="Refresh license availability" title="Refresh license availability">
-                    <svg viewBox="0 0 28 30" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                      <path d="M20 5v6h-6" />
-                      <path d="M20 11a8 8 0 1 0 2 5.3" />
-                    </svg>
+                  <label for="taskStatusSelect" class="srOnly">Status</label>
+                  <select id="taskStatusSelect" title="Task status"></select>
+                  <button id="taskStatusHelpBtn" class="ghost inlineIconBtn" type="button" aria-label="Status help" title="What do statuses mean?">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
                   </button>
                 </div>
               </div>
-              <div id="premiumSeats" class="licenseSeatsValue">-</div>
-              <div id="premiumSeatsTenant" class="licenseSeatsTenant">-</div>
             </div>
 
-            <div class="sectionDivider"></div>
+            <div class="panelContent" id="detailsPanelContent">
+              <pre id="taskErrorDetails" class="errorBanner hidden"></pre>
 
-            <div class="field">
-              <label class="switch">
-                <input id="skipLicense" type="checkbox" />
-                <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
-                <span class="switchText">Skip License</span>
-              </label>
-            </div>
-
-            <div id="licenseControlsWrap">
-              <div class="rowBetween">
-                <label class="switch">
-                  <input id="licenseRequired" type="checkbox" />
-                  <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
-                  <span class="switchText">
-                    Request license by email
-                    <span
-                      class="inlineHelp"
-                      tabindex="0"
-                      aria-label="License request mode help"
-                      data-tip="If checked: only send the license request email (no assign from tenant). If unchecked: try to assign Microsoft Business Premium from available seats."
-                    >?</span>
-                  </span>
-                </label>
-              </div>
-            </div>
-
-            <div id="licenseMailSection">
-              <h3>License Email Preview / Edit</h3>
-              <div class="grid2">
-                <div class="field">
-                  <label for="licenseTo">To (comma separated)</label>
-                  <input id="licenseTo" type="text" />
-                </div>
-                <div class="field">
-                  <label for="licenseCc">CC (comma separated)</label>
-                  <input id="licenseCc" type="text" />
-                </div>
-              </div>
-              <div class="field">
-                <label for="licenseSubject">Subject</label>
-                <input id="licenseSubject" type="text" />
-              </div>
-              <div class="field">
-                <label for="licenseBody">Body</label>
-                <textarea id="licenseBody" rows="5"></textarea>
-              </div>
-            </div>
-          </div>
-
-          <div class="sectionCard">
-            <div class="sectionHeader">
-              <h3>Assets</h3>
-              <p class="metaSmall">Select equipment and send a single request email</p>
-            </div>
-
-            <div id="snipeitAssetsControls" class="field hidden">
-              <label>Snipe-IT Assets</label>
-              <div class="inlineRow">
-                <button id="chooseLaptopBtn" type="button" class="ghost small">Choose Laptop</button>
-                <button id="chooseMonitorBtn" type="button" class="ghost small">Choose Monitor</button>
-                <button id="goToSnipeitBtn" type="button" class="ghost small">Go to SnipeIT</button>
-              </div>
-            </div>
-
-            <div id="selectedSnipeitAssetsWrap" class="field hidden">
-              <label>Selected Snipe-IT Assets</label>
-              <div id="selectedSnipeitAssets" class="snipeitSelectedList"></div>
-            </div>
-
-            <div class="sectionDivider"></div>
-
-            <div class="field">
-              <label>Assets request to procurement</label>
-              <div class="assets">
-                <label class="checkTile"><input id="assetLaptop" type="checkbox" /><span class="checkMark" aria-hidden="true"></span><span class="checkText">Laptop</span></label>
-                <label class="checkTile"><input id="assetKeyboard" type="checkbox" /><span class="checkMark" aria-hidden="true"></span><span class="checkText">Keyboard</span></label>
-                <label class="checkTile"><input id="assetMouse" type="checkbox" /><span class="checkMark" aria-hidden="true"></span><span class="checkText">Mouse</span></label>
-                <label class="checkTile"><input id="assetHeadphones" type="checkbox" /><span class="checkMark" aria-hidden="true"></span><span class="checkText">Headphones</span></label>
-                <label class="checkTile"><input id="assetMonitor" type="checkbox" /><span class="checkMark" aria-hidden="true"></span><span class="checkText">Monitor</span></label>
-              </div>
-            </div>
-
-            <div id="assetsMailSection">
-              <h3>Assets Email Preview / Edit</h3>
-              <div class="grid2">
-                <div class="field">
-                  <label for="assetsTo">To (comma separated)</label>
-                  <input id="assetsTo" type="text" />
-                </div>
-                <div class="field">
-                  <label for="assetsCc">CC (comma separated)</label>
-                  <input id="assetsCc" type="text" />
-                </div>
-              </div>
-              <div class="field">
-                <label for="assetsSubject">Subject</label>
-                <input id="assetsSubject" type="text" />
-              </div>
-              <div class="field">
-                <label for="assetsBody">Body</label>
-                <textarea id="assetsBody" rows="5"></textarea>
-              </div>
-            </div>
-          </div>
-
-          <div class="sectionCard">
-            <div class="sectionHeader">
-              <h3>Groups</h3>
-              <p class="metaSmall">Default groups from Company Matcher and manual Entra group selection</p>
-            </div>
-
-            <div class="field">
-              <div class="inlineRow">
-                <button id="chooseOnboardingGroupBtn" type="button" class="ghost small">Choose Group</button>
-                <button id="resetOnboardingGroupBtn" type="button" class="ghost small">Reset</button>
-              </div>
-              <p id="onboardingGroupsTenantMeta" class="metaSmall">Tenant: -</p>
-            </div>
-
-            <div class="field">
-              <label>Selected Groups</label>
-              <div id="onboardingGroupsList" class="snipeitSelectedList"></div>
-            </div>
-          </div>
-
-          <div class="sectionCard">
-            <div class="sectionHeader">
-              <h3>Note</h3>
-              <p class="metaSmall">Internal note for this task</p>
-            </div>
-            <div class="field">
-              <textarea id="note" rows="4"></textarea>
-            </div>
-          </div>
-
-          <div id="taskBackgroundJobsSection" class="sectionCard hidden">
-            <div class="sectionHeader">
-              <h3>Background Jobs</h3>
-              <p class="metaSmall">Steps waiting for the user to appear in another system</p>
-            </div>
-            <div id="taskSnipeitJobsBlock" class="settingsSubsection hidden">
-              <h4>SnipeIT Assign</h4>
-              <div id="taskSnipeitJobsList" class="snipeitPendingList"></div>
-            </div>
-            <div id="taskObjectIdJobsBlock" class="settingsSubsection hidden">
-              <h4>Object ID Lookup (PTO)</h4>
-              <div id="taskObjectIdJobsList" class="snipeitPendingList"></div>
-            </div>
-          </div>
-
-          <div class="sectionCard logsSection">
-            <div class="sectionHeader">
-              <h3>Logs</h3>
-              <p class="metaSmall">Execution logs from the last approval</p>
-            </div>
-            <div id="onboardingLogsContainer" class="logsContainer empty">
-              No logs available. Run the approval to see execution logs.
-            </div>
-          </div>
-
-          <div class="actions">
-            <button id="saveBtn">Save</button>
-            <button id="approveBtn" class="primary">Approve</button>
-            <button id="deleteBtn" class="danger">Delete Task</button>
-            <button id="createZammadTicketBtn" type="button" class="ghost pushRight hidden">Create Ticket</button>
-          </div>
-
-          <p id="status" class="meta"></p>
-          </div>
-
-          <div id="offboardingDetails" class="hidden">
-            <div class="sectionCard">
-              <div class="sectionHeader">
-                <h3>Employee</h3>
-                <p class="metaSmall">Choose tenant and user for offboarding</p>
-              </div>
-              <div class="field">
-                <button id="chooseOffboardingUserBtn" class="ghost" type="button">Choose User</button>
-              </div>
-              <div id="offboardingSelectedUser" class="managerEmpty">No user selected.</div>
-              <div class="field">
-                <label for="offboardingDateInput">Target Date</label>
-                <input id="offboardingDateInput" type="date" autocomplete="off" />
-              </div>
-            </div>
-
-            <div class="sectionCard">
-              <div class="sectionHeader">
-                <h3>Accounts</h3>
-                <p class="metaSmall">Select which related accounts should be deleted</p>
-              </div>
-              <div class="field">
-                <label class="switch">
-                  <input id="offboardingDeleteUser" type="checkbox" checked />
-                  <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
-                  <span class="switchText">Delete User</span>
-                </label>
-              </div>
-              <div id="offboardingAccountsList" class="snipeitAssetList"></div>
-            </div>
-
-            <div id="offboardingLicenseCancelSection" class="sectionCard hidden">
-              <div class="sectionHeader">
-                <h3>License Cancellation Request</h3>
-                <p class="metaSmall">Automatically notify to cancel Microsoft Business Premium renewal</p>
-              </div>
-
-              <div class="field">
-                <label class="switch">
-                  <input id="offboardingLicenseCancelEnabled" type="checkbox" checked />
-                  <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
-                  <span class="switchText">Send cancellation email</span>
-                </label>
-              </div>
-
-              <div id="offboardingLicenseCancelMailFields">
-                <div class="grid2">
-                  <div class="field">
-                    <label for="offboardingLicenseTo">Email To (comma separated)</label>
-                    <input id="offboardingLicenseTo" type="text" />
+              <!-- ---------- Onboarding ---------- -->
+              <div id="onboardingDetails">
+                <div class="sectionCard">
+                  <div class="sectionHeader">
+                    <h3>Employee</h3>
+                    <p class="metaSmall">Identity and basic profile</p>
                   </div>
-                  <div class="field">
-                    <label for="offboardingLicenseCc">Email CC (comma separated)</label>
-                    <input id="offboardingLicenseCc" type="text" />
+                  <div class="grid2">
+                    <div class="field">
+                      <label for="fullName">Full name</label>
+                      <input id="fullName" type="text" />
+                    </div>
+                    <div class="field">
+                      <label for="startDate">Start date</label>
+                      <input id="startDate" type="date" autocomplete="off" />
+                    </div>
+
+                    <div class="field">
+                      <label for="firstName">First name</label>
+                      <input id="firstName" type="text" />
+                    </div>
+                    <div class="field">
+                      <label for="lastName">Last name</label>
+                      <input id="lastName" type="text" />
+                    </div>
+
+                    <div class="field">
+                      <label for="email">UPN / Email</label>
+                      <input id="email" type="text" />
+                    </div>
+                    <div class="field">
+                      <label for="companyDomain">Company domain</label>
+                      <select id="companyDomain"></select>
+                    </div>
+
+                    <div class="field">
+                      <label for="company">Company <span class="labelHint">balance source</span></label>
+                      <select id="company"></select>
+                    </div>
+                    <div class="field">
+                      <label for="position">Position</label>
+                      <select id="positionSelect" class="hidden"></select>
+                      <input id="position" type="text" />
+                    </div>
+
+                    <div class="field">
+                      <label for="phone">Phone</label>
+                      <input id="phone" type="text" />
+                    </div>
+                    <div class="field">
+                      <label for="manager">Line manager</label>
+                      <div class="managerRow">
+                        <input id="manager" type="text" />
+                        <button id="changeManagerBtn" type="button" class="ghost small">Change</button>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label for="userTempPass">Password</label>
+                      <div class="managerRow">
+                        <input id="userTempPass" type="password" autocomplete="new-password" />
+                        <button id="toggleUserTempPassBtn" type="button" class="ghost small" aria-label="Show password">Show</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="ptoFields" class="ptoGroup hidden">
+                    <h4>PTO</h4>
+                    <div class="grid2">
+                      <div class="field">
+                        <label for="isResident">Residency</label>
+                        <select id="isResident">
+                          <option value="">Not specified</option>
+                          <option value="true">Resident</option>
+                          <option value="false">Non-Resident</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label for="fullNameAzerbaijani">Full name (Azerbaijani)</label>
+                        <input id="fullNameAzerbaijani" type="text" maxlength="100" />
+                      </div>
+                      <div class="field">
+                        <label for="leaveDate">Contract end date</label>
+                        <input id="leaveDate" type="date" autocomplete="off" />
+                      </div>
+                    </div>
                   </div>
                 </div>
-                <div class="field">
-                  <label for="offboardingLicenseSubject">Subject</label>
-                  <input id="offboardingLicenseSubject" type="text" />
+
+                <div class="sectionCard">
+                  <div class="sectionHeader">
+                    <h3>License</h3>
+                    <p class="metaSmall">Assign from tenant or request via email</p>
+                  </div>
+
+                  <div class="licenseSeatsCard">
+                    <div class="licenseSeatsInfo">
+                      <span class="licenseSeatsLabel">Business Premium · free seats</span>
+                      <div id="premiumSeats" class="licenseSeatsValue">-</div>
+                      <div id="premiumSeatsTenant" class="licenseSeatsTenant">-</div>
+                    </div>
+                    <div class="licenseSeatsActions">
+                      <span id="userLicenseBadge" class="userLicenseBadge hidden"></span>
+                      <button id="manualLicenseAssignBtn" type="button" class="primary small hidden">Assign</button>
+                      <button id="refreshLicensesBtn" class="ghost inlineIconBtn" type="button" aria-label="Refresh license availability" title="Refresh license availability">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="switchStack">
+                    <label class="switch">
+                      <input id="skipLicense" type="checkbox" />
+                      <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
+                      <span class="switchText">Skip license</span>
+                    </label>
+
+                    <div id="licenseControlsWrap">
+                      <label class="switch">
+                        <input id="licenseRequired" type="checkbox" />
+                        <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
+                        <span class="switchText">
+                          Request license by email
+                          <span
+                            class="inlineHelp"
+                            tabindex="0"
+                            aria-label="License request mode help"
+                            data-tip="If checked: only send the license request email (no assign from tenant). If unchecked: try to assign Microsoft Business Premium from available seats."
+                          >?</span>
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div id="licenseMailSection" class="mailSection">
+                    <h4>License email</h4>
+                    <div class="grid2">
+                      <div class="field">
+                        <label for="licenseTo">To <span class="labelHint">comma separated</span></label>
+                        <input id="licenseTo" type="text" />
+                      </div>
+                      <div class="field">
+                        <label for="licenseCc">CC <span class="labelHint">comma separated</span></label>
+                        <input id="licenseCc" type="text" />
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label for="licenseSubject">Subject</label>
+                      <input id="licenseSubject" type="text" />
+                    </div>
+                    <div class="field">
+                      <label for="licenseBody">Body</label>
+                      <textarea id="licenseBody" rows="5"></textarea>
+                    </div>
+                  </div>
                 </div>
-                <div class="field">
-                  <label for="offboardingLicenseBody">Body</label>
-                  <textarea id="offboardingLicenseBody" rows="6"></textarea>
+
+                <div class="sectionCard">
+                  <div class="sectionHeader">
+                    <h3>Assets</h3>
+                    <p class="metaSmall">Select equipment and send a single request email</p>
+                  </div>
+
+                  <div id="snipeitAssetsControls" class="field hidden">
+                    <label>Snipe-IT assets</label>
+                    <div class="inlineRow">
+                      <button id="chooseLaptopBtn" type="button" class="ghost small">Choose laptop</button>
+                      <button id="chooseMonitorBtn" type="button" class="ghost small">Choose monitor</button>
+                      <button id="goToSnipeitBtn" type="button" class="ghost small withIcon">
+                        Open Snipe-IT
+                        <svg class="icon iconSm" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div id="selectedSnipeitAssetsWrap" class="field hidden">
+                    <label>Selected Snipe-IT assets</label>
+                    <div id="selectedSnipeitAssets" class="snipeitSelectedList"></div>
+                  </div>
+
+                  <div class="field">
+                    <label>Request to procurement</label>
+                    <div class="assets">
+                      <label class="checkTile"><input id="assetLaptop" type="checkbox" /><span class="checkMark" aria-hidden="true"></span><span class="checkText">Laptop</span></label>
+                      <label class="checkTile"><input id="assetKeyboard" type="checkbox" /><span class="checkMark" aria-hidden="true"></span><span class="checkText">Keyboard</span></label>
+                      <label class="checkTile"><input id="assetMouse" type="checkbox" /><span class="checkMark" aria-hidden="true"></span><span class="checkText">Mouse</span></label>
+                      <label class="checkTile"><input id="assetHeadphones" type="checkbox" /><span class="checkMark" aria-hidden="true"></span><span class="checkText">Headphones</span></label>
+                      <label class="checkTile"><input id="assetMonitor" type="checkbox" /><span class="checkMark" aria-hidden="true"></span><span class="checkText">Monitor</span></label>
+                    </div>
+                  </div>
+
+                  <div id="assetsMailSection" class="mailSection">
+                    <h4>Assets email</h4>
+                    <div class="grid2">
+                      <div class="field">
+                        <label for="assetsTo">To <span class="labelHint">comma separated</span></label>
+                        <input id="assetsTo" type="text" />
+                      </div>
+                      <div class="field">
+                        <label for="assetsCc">CC <span class="labelHint">comma separated</span></label>
+                        <input id="assetsCc" type="text" />
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label for="assetsSubject">Subject</label>
+                      <input id="assetsSubject" type="text" />
+                    </div>
+                    <div class="field">
+                      <label for="assetsBody">Body</label>
+                      <textarea id="assetsBody" rows="5"></textarea>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="sectionCard">
+                  <div class="sectionHeader">
+                    <div>
+                      <h3>Groups</h3>
+                      <p id="onboardingGroupsTenantMeta" class="metaSmall">Tenant: -</p>
+                    </div>
+                    <div class="inlineRow">
+                      <button id="resetOnboardingGroupBtn" type="button" class="ghost small">Reset</button>
+                      <button id="chooseOnboardingGroupBtn" type="button" class="ghost small">Choose group</button>
+                    </div>
+                  </div>
+                  <div id="onboardingGroupsList" class="snipeitSelectedList"></div>
+                </div>
+
+                <div class="sectionCard">
+                  <div class="sectionHeader">
+                    <h3>Note</h3>
+                    <p class="metaSmall">Internal, not sent anywhere</p>
+                  </div>
+                  <textarea id="note" rows="3" aria-label="Internal note" placeholder="Add a note for this task"></textarea>
+                </div>
+
+                <div id="taskBackgroundJobsSection" class="sectionCard hidden">
+                  <div class="sectionHeader">
+                    <h3>Background jobs</h3>
+                    <p class="metaSmall">Steps waiting for the user to appear in another system</p>
+                  </div>
+                  <div id="taskSnipeitJobsBlock" class="settingsSubsection hidden">
+                    <h4>Snipe-IT assign</h4>
+                    <div id="taskSnipeitJobsList" class="snipeitPendingList"></div>
+                  </div>
+                  <div id="taskObjectIdJobsBlock" class="settingsSubsection hidden">
+                    <h4>Object ID lookup (PTO)</h4>
+                    <div id="taskObjectIdJobsList" class="snipeitPendingList"></div>
+                  </div>
+                </div>
+
+                <div class="sectionCard logsSection">
+                  <div class="sectionHeader">
+                    <h3>Logs</h3>
+                    <p class="metaSmall">Execution logs from the last approval</p>
+                  </div>
+                  <div id="onboardingLogsContainer" class="logsContainer empty">
+                    No logs available. Run the approval to see execution logs.
+                  </div>
+                </div>
+
+                <div class="actionBar">
+                  <div class="actions">
+                    <button id="deleteBtn" class="danger" type="button">Delete</button>
+                    <p id="status" class="meta actionsStatus" aria-live="polite"></p>
+                    <button id="createZammadTicketBtn" type="button" class="ghost hidden">Create ticket</button>
+                    <button id="saveBtn" type="button">Save</button>
+                    <button id="approveBtn" class="primary" type="button">Approve</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ---------- Offboarding ---------- -->
+              <div id="offboardingDetails" class="hidden">
+                <div class="sectionCard">
+                  <div class="sectionHeader">
+                    <h3>Employee</h3>
+                    <p class="metaSmall">Choose tenant and user for offboarding</p>
+                  </div>
+                  <div class="employeePick">
+                    <div id="offboardingSelectedUser" class="managerEmpty">No user selected.</div>
+                    <button id="chooseOffboardingUserBtn" class="ghost" type="button">Choose user</button>
+                  </div>
+                  <div class="field fieldNarrow">
+                    <label for="offboardingDateInput">Target date</label>
+                    <input id="offboardingDateInput" type="date" autocomplete="off" />
+                  </div>
+                </div>
+
+                <div class="sectionCard">
+                  <div class="sectionHeader">
+                    <h3>Accounts</h3>
+                    <p class="metaSmall">Select which related accounts should be deleted</p>
+                  </div>
+                  <div class="field">
+                    <label class="switch">
+                      <input id="offboardingDeleteUser" type="checkbox" checked />
+                      <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
+                      <span class="switchText">Delete user</span>
+                    </label>
+                  </div>
+                  <div id="offboardingAccountsList" class="snipeitAssetList"></div>
+                </div>
+
+                <div id="offboardingLicenseCancelSection" class="sectionCard hidden">
+                  <div class="sectionHeader">
+                    <h3>License cancellation</h3>
+                    <p class="metaSmall">Notify to cancel Microsoft Business Premium renewal</p>
+                  </div>
+
+                  <div class="field">
+                    <label class="switch">
+                      <input id="offboardingLicenseCancelEnabled" type="checkbox" checked />
+                      <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
+                      <span class="switchText">Send cancellation email</span>
+                    </label>
+                  </div>
+
+                  <div id="offboardingLicenseCancelMailFields" class="mailSection">
+                    <div class="grid2">
+                      <div class="field">
+                        <label for="offboardingLicenseTo">To <span class="labelHint">comma separated</span></label>
+                        <input id="offboardingLicenseTo" type="text" />
+                      </div>
+                      <div class="field">
+                        <label for="offboardingLicenseCc">CC <span class="labelHint">comma separated</span></label>
+                        <input id="offboardingLicenseCc" type="text" />
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label for="offboardingLicenseSubject">Subject</label>
+                      <input id="offboardingLicenseSubject" type="text" />
+                    </div>
+                    <div class="field">
+                      <label for="offboardingLicenseBody">Body</label>
+                      <textarea id="offboardingLicenseBody" rows="6"></textarea>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="offboardingSnipeitSection" class="sectionCard hidden">
+                  <div class="sectionHeader">
+                    <h3>Snipe-IT assets</h3>
+                    <p class="metaSmall">Select assets to check in (the Snipe-IT user is never deleted)</p>
+                  </div>
+                  <div id="offboardingAssetsList" class="snipeitAssetList"></div>
+                </div>
+
+                <div class="sectionCard">
+                  <div class="sectionHeader">
+                    <h3>Preview</h3>
+                    <p class="metaSmall">Review selected actions before executing</p>
+                  </div>
+                  <div id="offboardingPreview" class="managerEmpty">No actions selected yet.</div>
+                </div>
+
+                <div class="sectionCard">
+                  <div class="sectionHeader">
+                    <h3>Note</h3>
+                    <p class="metaSmall">Internal, not sent anywhere</p>
+                  </div>
+                  <textarea id="offboardingNote" rows="3" aria-label="Internal note" placeholder="Add a note for this task"></textarea>
+                </div>
+
+                <div class="sectionCard logsSection">
+                  <div class="sectionHeader">
+                    <h3>Logs</h3>
+                    <p class="metaSmall">Execution logs from the last offboarding</p>
+                  </div>
+                  <div id="offboardingLogsContainer" class="logsContainer empty">
+                    No logs available. Run offboarding to see execution logs.
+                  </div>
+                </div>
+
+                <div class="actionBar">
+                  <div class="actions">
+                    <button id="offboardingDeleteBtn" class="danger" type="button">Delete</button>
+                    <p id="offboardingStatus" class="meta actionsStatus" aria-live="polite"></p>
+                    <button id="createOffboardingZammadTicketBtn" type="button" class="ghost hidden">Create ticket</button>
+                    <button id="offboardingSaveBtn" type="button">Save</button>
+                    <button id="offboardingExecuteBtn" class="primary" type="button">Execute offboarding</button>
+                  </div>
                 </div>
               </div>
             </div>
-
-            <div id="offboardingSnipeitSection" class="sectionCard hidden">
-              <div class="sectionHeader">
-                <h3>SnipeIT Assets</h3>
-                <p class="metaSmall">Select assets to check in (user in SnipeIT is never deleted)</p>
-              </div>
-              <div id="offboardingAssetsList" class="snipeitAssetList"></div>
-            </div>
-
-            <div class="sectionCard">
-              <div class="sectionHeader">
-                <h3>Preview</h3>
-                <p class="metaSmall">Review selected actions before execute</p>
-              </div>
-              <div id="offboardingPreview" class="managerEmpty">No actions selected yet.</div>
-            </div>
-
-            <div class="sectionCard">
-              <div class="sectionHeader">
-                <h3>Note</h3>
-                <p class="metaSmall">Internal note for this task</p>
-              </div>
-              <div class="field">
-                <textarea id="offboardingNote" rows="4"></textarea>
-              </div>
-            </div>
-
-            <div class="sectionCard logsSection">
-              <div class="sectionHeader">
-                <h3>Logs</h3>
-                <p class="metaSmall">Execution logs from the last offboarding</p>
-              </div>
-              <div id="offboardingLogsContainer" class="logsContainer empty">
-                No logs available. Run offboarding to see execution logs.
-              </div>
-            </div>
-
-            <div class="actions">
-              <button id="offboardingSaveBtn" class="ghost" type="button">Save</button>
-              <button id="offboardingExecuteBtn" class="primary" type="button">Execute Offboarding</button>
-              <button id="offboardingDeleteBtn" class="danger" type="button">Delete Task</button>
-              <button id="createOffboardingZammadTicketBtn" type="button" class="ghost pushRight hidden">Create Ticket</button>
-            </div>
-            <p id="offboardingStatus" class="meta"></p>
-          </div>
-          <pre id="taskErrorDetails" class="meta hidden">%</pre>
-        </section>
-      </div>
+          </section>
+        </div>
+      </main>
     </div>
+
+    <!-- ============ Modals ============ -->
     <div id="taskStatusHelpModal" class="modal hidden" aria-hidden="true">
       <div id="taskStatusHelpOverlay" class="modalOverlay"></div>
-      <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="taskStatusHelpTitle">
+      <div class="modalContent modalSm" role="dialog" aria-modal="true" aria-labelledby="taskStatusHelpTitle">
         <div class="modalHeader">
           <div>
-            <h3 id="taskStatusHelpTitle">Task Status Guide</h3>
-            <p class="metaSmall">Meaning of each status in this system.</p>
+            <h3 id="taskStatusHelpTitle">Task statuses</h3>
+            <p class="metaSmall">What each status means in this system</p>
           </div>
-          <button id="taskStatusHelpClose" type="button" aria-label="Close">×</button>
+          <button id="taskStatusHelpClose" class="modalClose" type="button" aria-label="Close">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
-        <div id="taskStatusHelpBody" class="metaSmall"></div>
+        <div id="taskStatusHelpBody" class="helpBody"></div>
       </div>
     </div>
 
@@ -564,26 +542,28 @@
         <div class="modalHeader">
           <div>
             <h3 id="settingsModalTitle">Settings</h3>
-            <p class="metaSmall">Manage editable application configuration safely.</p>
+            <p class="metaSmall">Editable application configuration</p>
           </div>
-          <button id="settingsModalClose" type="button" aria-label="Close">×</button>
+          <button id="settingsModalClose" class="modalClose" type="button" aria-label="Close">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
 
         <div class="settingsSection">
-          <h3>Main</h3>
-          <p class="metaSmall">For security reasons, these values can only be configured directly in <code>.env</code>.</p>
+          <h3>Environment</h3>
+          <p class="metaSmall">For security reasons these values can only be set in <code>.env</code>.</p>
           <ul class="settingsList">
-            <li><code>PORT — Server Port</code></li>
-            <li><code>TEAMS_OUTGOING_WEBHOOK_SECRET — Webhook provides this secret</code></li>
-            <li><code>TENANT_ID — From Entra ID application</code></li>
-            <li><code>CLIENT_ID — From Entra ID application</code></li>
-            <li><code>CLIENT_SECRET — From Entra ID application</code></li>
-            <li><code>DEFAULT_USAGE_LOCATION — For example 'EN'</code></li>
-            <li><code>SNIPEIT_URL — Base URL of your Snipe-IT instance</code></li>
-            <li><code>SNIPEIT_API_KEY — API key from Snipe-IT</code></li>
-            <li><code>ZAMMAD_URL — Base URL of your Zammad instance</code></li>
-            <li><code>ZAMMAD_API_TOKEN — API token from Zammad</code></li>
-            <li><code>TEAMS_NOTIFICATIONS_WEBHOOK_URL — Power Automate flow trigger URL</code></li>
+            <li><code>PORT</code><span>Server port</span></li>
+            <li><code>TEAMS_OUTGOING_WEBHOOK_SECRET</code><span>Secret provided by the Teams webhook</span></li>
+            <li><code>TENANT_ID</code><span>Entra ID application</span></li>
+            <li><code>CLIENT_ID</code><span>Entra ID application</span></li>
+            <li><code>CLIENT_SECRET</code><span>Entra ID application</span></li>
+            <li><code>DEFAULT_USAGE_LOCATION</code><span>For example 'EN'</span></li>
+            <li><code>SNIPEIT_URL</code><span>Base URL of your Snipe-IT instance</span></li>
+            <li><code>SNIPEIT_API_KEY</code><span>API key from Snipe-IT</span></li>
+            <li><code>ZAMMAD_URL</code><span>Base URL of your Zammad instance</span></li>
+            <li><code>ZAMMAD_API_TOKEN</code><span>API token from Zammad</span></li>
+            <li><code>TEAMS_NOTIFICATIONS_WEBHOOK_URL</code><span>Power Automate flow trigger URL</span></li>
           </ul>
         </div>
 
@@ -591,31 +571,31 @@
           <h3>SSO</h3>
           <div class="grid2">
             <div class="field">
-              <label for="settingRedirectUri" title="REDIRECT_URI">SSO Callback URL (Entra ID APP)</label>
+              <label for="settingRedirectUri" title="REDIRECT_URI">SSO callback URL <span class="labelHint">Entra ID app</span></label>
               <input id="settingRedirectUri" type="url" title="REDIRECT_URI" placeholder="https://your-domain/auth/callback" />
             </div>
             <div class="field">
-              <label for="settingAllowedEmail" title="ALLOWED_EMAILS">Allowed Email(s)</label>
+              <label for="settingAllowedEmail" title="ALLOWED_EMAILS">Allowed email(s)</label>
               <input id="settingAllowedEmail" type="text" title="ALLOWED_EMAILS" placeholder="user@example.com,admin@example.com" />
             </div>
           </div>
           <div class="settingsRestricted">
-            <div class="restrictedTitle" title="SESSION_SECRET">Session Secret (Create One)</div>
-            <p class="metaSmall">This value must be set manually in <code>.env</code> for security reasons.</p>
+            <div class="restrictedTitle" title="SESSION_SECRET">Session secret</div>
+            <p class="metaSmall">Must be set manually in <code>.env</code>.</p>
           </div>
         </div>
 
         <div class="settingsSection">
-          <h3>Email Configurations</h3>
+          <h3>Email</h3>
           <div class="settingsSubsection">
             <h4>License</h4>
             <div class="grid2">
               <div class="field">
-                <label for="settingLicenseTo" title="LICENSE_REQUEST_TO">License Request To</label>
+                <label for="settingLicenseTo" title="LICENSE_REQUEST_TO">Request to</label>
                 <input id="settingLicenseTo" type="text" title="LICENSE_REQUEST_TO" placeholder="one@example.com,two@example.com" />
               </div>
               <div class="field">
-                <label for="settingLicenseCc" title="LICENSE_REQUEST_CC">License Request CC</label>
+                <label for="settingLicenseCc" title="LICENSE_REQUEST_CC">Request CC</label>
                 <input id="settingLicenseCc" type="text" title="LICENSE_REQUEST_CC" placeholder="cc@example.com" />
               </div>
             </div>
@@ -624,11 +604,11 @@
             <h4>Assets</h4>
             <div class="grid2">
               <div class="field">
-                <label for="settingAssetsTo" title="ASSETS_REQUEST_TO">Assets Request To</label>
+                <label for="settingAssetsTo" title="ASSETS_REQUEST_TO">Request to</label>
                 <input id="settingAssetsTo" type="text" title="ASSETS_REQUEST_TO" placeholder="assets@example.com" />
               </div>
               <div class="field">
-                <label for="settingAssetsCc" title="ASSETS_REQUEST_CC">Assets Request CC</label>
+                <label for="settingAssetsCc" title="ASSETS_REQUEST_CC">Request CC</label>
                 <input id="settingAssetsCc" type="text" title="ASSETS_REQUEST_CC" placeholder="cc@example.com" />
               </div>
             </div>
@@ -636,58 +616,60 @@
         </div>
 
         <div class="settingsSection">
-          <h3>Zammad Integration</h3>
+          <h3>Zammad</h3>
           <div class="grid2">
-            <div class="field">
+            <div class="field fieldSwitch">
               <label class="switch">
                 <input id="settingZammadEnabled" type="checkbox" />
                 <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
-                <span class="switchText">Enable Zammad Integration</span>
+                <span class="switchText">Enable Zammad integration</span>
               </label>
             </div>
             <div class="field">
-              <label for="settingZammadDefaultCustomer" title="ZAMMAD_DEFAULT_CUSTOMER">Default Customer</label>
+              <label for="settingZammadDefaultCustomer" title="ZAMMAD_DEFAULT_CUSTOMER">Default customer</label>
               <input id="settingZammadDefaultCustomer" type="email" title="ZAMMAD_DEFAULT_CUSTOMER" placeholder="support@example.com" />
             </div>
           </div>
-          <div class="settingsRestricted">
-            <div class="restrictedTitle" title="ZAMMAD_URL">Zammad URL</div>
-            <p class="metaSmall">This value must be configured in <code>.env</code> for security reasons.</p>
-          </div>
-          <div class="settingsRestricted">
-            <div class="restrictedTitle" title="ZAMMAD_API_TOKEN">Zammad API Token</div>
-            <p class="metaSmall">This value must be configured in <code>.env</code> for security reasons.</p>
+          <div class="restrictedGrid">
+            <div class="settingsRestricted">
+              <div class="restrictedTitle" title="ZAMMAD_URL">Zammad URL</div>
+              <p class="metaSmall">Configured in <code>.env</code></p>
+            </div>
+            <div class="settingsRestricted">
+              <div class="restrictedTitle" title="ZAMMAD_API_TOKEN">Zammad API token</div>
+              <p class="metaSmall">Configured in <code>.env</code></p>
+            </div>
           </div>
         </div>
 
         <div class="settingsSection">
-          <h3>SnipeIT</h3>
-          <div class="grid2">
-            <div class="field">
-              <label class="switch">
-                <input id="settingSnipeitEnabled" type="checkbox" />
-                <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
-                <span class="switchText">Enable SnipeIT</span>
-              </label>
-            </div>
+          <h3>Snipe-IT</h3>
+          <div class="field fieldSwitch">
+            <label class="switch">
+              <input id="settingSnipeitEnabled" type="checkbox" />
+              <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
+              <span class="switchText">Enable Snipe-IT</span>
+            </label>
           </div>
           <div id="snipeitSettingsBody" class="grid2 hidden">
             <div class="field">
-              <label for="settingSnipeitLaptopPrefix" title="SNIPEIT_LAPTOP_PREFIX">Laptop Prefix</label>
+              <label for="settingSnipeitLaptopPrefix" title="SNIPEIT_LAPTOP_PREFIX">Laptop prefix</label>
               <input id="settingSnipeitLaptopPrefix" type="text" title="SNIPEIT_LAPTOP_PREFIX" placeholder="PC-" />
             </div>
             <div class="field">
-              <label for="settingSnipeitMonitorPrefix" title="SNIPEIT_MONITOR_PREFIX">Monitor Prefix</label>
+              <label for="settingSnipeitMonitorPrefix" title="SNIPEIT_MONITOR_PREFIX">Monitor prefix</label>
               <input id="settingSnipeitMonitorPrefix" type="text" title="SNIPEIT_MONITOR_PREFIX" placeholder="MN-" />
             </div>
           </div>
-           <div class="settingsRestricted">
-            <div class="restrictedTitle" title="SNIPEIT_URL">SnipeIT URL</div>
-            <p class="metaSmall">This value must be configured in <code>.env</code> for security reasons.</p>
-          </div>
-          <div class="settingsRestricted">
-            <div class="restrictedTitle" title="SNIPEIT_API_KEY">SnipeIT API Key</div>
-            <p class="metaSmall">This value must be configured in <code>.env</code> for security reasons.</p>
+          <div class="restrictedGrid">
+            <div class="settingsRestricted">
+              <div class="restrictedTitle" title="SNIPEIT_URL">Snipe-IT URL</div>
+              <p class="metaSmall">Configured in <code>.env</code></p>
+            </div>
+            <div class="settingsRestricted">
+              <div class="restrictedTitle" title="SNIPEIT_API_KEY">Snipe-IT API key</div>
+              <p class="metaSmall">Configured in <code>.env</code></p>
+            </div>
           </div>
           <div id="snipeitSettingsDisabled" class="companyMatcherEmpty">
             Snipe-IT is disabled. Enable it to use asset discovery and deferred assignment.
@@ -695,39 +677,39 @@
         </div>
 
         <div class="settingsSection">
-          <h3>Teams Notifications</h3>
+          <h3>Teams notifications</h3>
           <p class="metaSmall">Post a Teams channel notification with @mentions when a task is created from the HR page.</p>
-          <div class="grid2">
-            <div class="field">
-              <label class="switch">
-                <input id="settingTeamsNotificationsEnabled" type="checkbox" />
-                <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
-                <span class="switchText">Enable Teams Notifications</span>
-              </label>
-            </div>
+          <div class="field fieldSwitch">
+            <label class="switch">
+              <input id="settingTeamsNotificationsEnabled" type="checkbox" />
+              <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
+              <span class="switchText">Enable Teams notifications</span>
+            </label>
           </div>
           <div class="settingsRestricted">
-            <div class="restrictedTitle" title="TEAMS_NOTIFICATIONS_WEBHOOK_URL">Teams Webhook URL</div>
-            <p class="metaSmall">This value must be configured in <code>.env</code> for security reasons.</p>
+            <div class="restrictedTitle" title="TEAMS_NOTIFICATIONS_WEBHOOK_URL">Teams webhook URL</div>
+            <p class="metaSmall">Configured in <code>.env</code></p>
           </div>
         </div>
 
         <div class="settingsSection">
           <h3>Reminders</h3>
           <p class="metaSmall">Email reminders based on an onboarding task's target date. Defaults are pre-filled (and editable) in the reminders window. Not available for offboarding tasks.</p>
-          <div class="field">
-            <label for="settingReminderNotificationTo" title="REMINDER_NOTIFICATION_TO">Notification Email(s)</label>
-            <input id="settingReminderNotificationTo" type="text" title="REMINDER_NOTIFICATION_TO" placeholder="one@example.com,two@example.com" />
-          </div>
-          <div class="field">
-            <label for="settingOnboardingDefaultReminderDays" title="ONBOARDING_DEFAULT_REMINDER_DAYS">Onboarding Default (days before)</label>
-            <input id="settingOnboardingDefaultReminderDays" type="text" title="ONBOARDING_DEFAULT_REMINDER_DAYS" placeholder="3,1" />
+          <div class="grid2">
+            <div class="field">
+              <label for="settingReminderNotificationTo" title="REMINDER_NOTIFICATION_TO">Notification email(s)</label>
+              <input id="settingReminderNotificationTo" type="text" title="REMINDER_NOTIFICATION_TO" placeholder="one@example.com,two@example.com" />
+            </div>
+            <div class="field">
+              <label for="settingOnboardingDefaultReminderDays" title="ONBOARDING_DEFAULT_REMINDER_DAYS">Default days before</label>
+              <input id="settingOnboardingDefaultReminderDays" type="text" title="ONBOARDING_DEFAULT_REMINDER_DAYS" placeholder="3,1" />
+            </div>
           </div>
         </div>
 
         <div id="snipeitPendingSection" class="settingsSection hidden">
           <div class="settingsSectionRow">
-            <h3>Pending Assign Tasks</h3>
+            <h3>Pending assign tasks</h3>
             <div class="pendingHeaderActions">
               <button id="viewAllSnipeitTasksBtn" type="button" class="ghost small">View all</button>
               <button id="refreshSnipeitTasksBtn" type="button" class="ghost small">Refresh</button>
@@ -738,7 +720,7 @@
 
         <div id="objectIdPendingSection" class="settingsSection hidden">
           <div class="settingsSectionRow">
-            <h3>Pending Object ID Lookups</h3>
+            <h3>Pending Object ID lookups</h3>
             <div class="pendingHeaderActions">
               <button id="viewAllObjectIdJobsBtn" type="button" class="ghost small">View all</button>
               <button id="refreshObjectIdJobsBtn" type="button" class="ghost small">Refresh</button>
@@ -750,18 +732,21 @@
 
         <div class="settingsSection">
           <div class="settingsSectionRow">
-            <h3>Company Matcher</h3>
-            <button id="addCompanyMatcherBtn" type="button" class="ghost small">Add New Company</button>
+            <h3>Company matcher</h3>
+            <button id="addCompanyMatcherBtn" type="button" class="ghost small withIcon">
+              <svg class="icon iconSm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+              Add company
+            </button>
           </div>
           <p class="metaSmall">Dynamic mapping from <code>COMPANY_MATCHER_KEYS</code> to patterns, domain and code.</p>
           <div id="companyMatcherList" class="companyMatcherList"></div>
         </div>
 
         <div class="actions">
-          <button id="settingsSaveBtn" class="primary" type="button">Save Settings</button>
+          <p id="settingsStatus" class="meta actionsStatus" aria-live="polite"></p>
           <button id="settingsCancelBtn" class="ghost" type="button">Cancel</button>
+          <button id="settingsSaveBtn" class="primary" type="button">Save settings</button>
         </div>
-        <p id="settingsStatus" class="meta"></p>
       </div>
     </div>
 
@@ -770,10 +755,12 @@
       <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="snipeitAllTasksModalTitle">
         <div class="modalHeader">
           <div>
-            <h3 id="snipeitAllTasksModalTitle">All SnipeIT Assign Tasks</h3>
-            <p class="metaSmall">Includes pending, completed and failed tasks.</p>
+            <h3 id="snipeitAllTasksModalTitle">All Snipe-IT assign tasks</h3>
+            <p class="metaSmall">Pending, completed and failed tasks</p>
           </div>
-          <button id="snipeitAllTasksModalClose" type="button" aria-label="Close">×</button>
+          <button id="snipeitAllTasksModalClose" class="modalClose" type="button" aria-label="Close">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
         <div id="snipeitAllTasksList" class="snipeitPendingList"></div>
       </div>
@@ -784,10 +771,12 @@
       <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="objectIdAllJobsModalTitle">
         <div class="modalHeader">
           <div>
-            <h3 id="objectIdAllJobsModalTitle">All Object ID Lookups</h3>
-            <p class="metaSmall">Includes pending, completed and failed lookups with their attempt history.</p>
+            <h3 id="objectIdAllJobsModalTitle">All Object ID lookups</h3>
+            <p class="metaSmall">Pending, completed and failed lookups with their attempt history</p>
           </div>
-          <button id="objectIdAllJobsModalClose" type="button" aria-label="Close">×</button>
+          <button id="objectIdAllJobsModalClose" class="modalClose" type="button" aria-label="Close">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
         <div id="objectIdAllJobsList" class="snipeitPendingList"></div>
       </div>
@@ -795,13 +784,15 @@
 
     <div id="reminderModal" class="modal hidden" aria-hidden="true">
       <div id="reminderModalOverlay" class="modalOverlay"></div>
-      <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="reminderModalTitle">
+      <div class="modalContent modalSm" role="dialog" aria-modal="true" aria-labelledby="reminderModalTitle">
         <div class="modalHeader">
           <div>
-            <h3 id="reminderModalTitle">Set Reminders</h3>
+            <h3 id="reminderModalTitle">Reminders</h3>
             <p id="reminderModalTargetDate" class="metaSmall">Target date: -</p>
           </div>
-          <button id="reminderModalClose" type="button" aria-label="Close">×</button>
+          <button id="reminderModalClose" class="modalClose" type="button" aria-label="Close">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
 
         <div id="reminderModalNoDate" class="managerEmpty hidden">
@@ -813,32 +804,34 @@
           <div class="field">
             <div class="inlineRow">
               <input id="reminderCustomDays" type="number" min="1" step="1" placeholder="Days before" class="inlineRowFill" />
-              <button id="addReminderBtn" type="button" class="ghost small">Add reminder</button>
+              <button id="addReminderBtn" type="button" class="ghost">Add reminder</button>
             </div>
           </div>
         </div>
 
         <div class="actions">
-          <button id="saveRemindersBtn" type="button" class="primary">Save Reminders</button>
+          <p id="reminderModalStatus" class="meta actionsStatus" aria-live="polite"></p>
+          <button id="saveRemindersBtn" type="button" class="primary">Save reminders</button>
         </div>
-        <p id="reminderModalStatus" class="meta"></p>
       </div>
     </div>
 
     <div id="taskSortModal" class="modal hidden" aria-hidden="true">
       <div id="taskSortModalOverlay" class="modalOverlay"></div>
-      <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="taskSortModalTitle">
+      <div class="modalContent modalSm" role="dialog" aria-modal="true" aria-labelledby="taskSortModalTitle">
         <div class="modalHeader">
           <div>
-            <h3 id="taskSortModalTitle">Sort & Filter</h3>
-            <p class="metaSmall">Choose how the task list is ordered and filtered</p>
+            <h3 id="taskSortModalTitle">Sort &amp; filter</h3>
+            <p class="metaSmall">How the task list is ordered and filtered</p>
           </div>
-          <button id="taskSortModalClose" type="button" aria-label="Close">×</button>
+          <button id="taskSortModalClose" class="modalClose" type="button" aria-label="Close">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
 
         <div class="field">
           <label>Sort by</label>
-          <div class="tasksTabs">
+          <div class="tasksTabs segmented">
             <button id="taskSortByDateBtn" type="button" class="ghost small">Date</button>
             <button id="taskSortByNameBtn" type="button" class="ghost small">Name</button>
             <button id="taskSortByStatusBtn" type="button" class="ghost small">Status</button>
@@ -847,19 +840,19 @@
 
         <div class="field">
           <label>Order</label>
-          <div class="tasksTabs">
+          <div class="tasksTabs segmented">
             <button id="taskSortAscBtn" type="button" class="ghost small active">Ascending</button>
             <button id="taskSortDescBtn" type="button" class="ghost small">Descending</button>
           </div>
         </div>
 
         <div class="field">
-          <label>Filter by status</label>
+          <label>Status</label>
           <div id="taskFilterStatusList" class="taskFilterStatusList"></div>
         </div>
 
         <div class="actions">
-          <button id="taskSortResetBtn" type="button" class="ghost small">Reset</button>
+          <button id="taskSortResetBtn" type="button" class="ghost">Reset</button>
         </div>
       </div>
     </div>
@@ -869,17 +862,19 @@
       <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="managerModalTitle">
         <div class="modalHeader">
           <div>
-            <h3 id="managerModalTitle">Choose Line Manager</h3>
-            <p class="metaSmall">Search tenant users and choose the correct manager.</p>
+            <h3 id="managerModalTitle">Choose line manager</h3>
+            <p class="metaSmall">Search tenant users and pick the manager</p>
           </div>
-          <button id="managerModalClose" type="button" aria-label="Close">×</button>
+          <button id="managerModalClose" class="modalClose" type="button" aria-label="Close">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
         <div class="field">
-          <label for="managerSearch">Search users</label>
-          <input id="managerSearch" type="search" placeholder="Type name, surname, or email" />
+          <label for="managerSearch" class="srOnly">Search users</label>
+          <input id="managerSearch" type="search" class="searchInput" placeholder="Search by name, surname or email" />
         </div>
         <div id="managerUserList" class="managerList"></div>
-        <p id="managerModalError" class="meta"></p>
+        <p id="managerModalError" class="meta errorText"></p>
       </div>
     </div>
 
@@ -888,23 +883,25 @@
       <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="offboardingUserModalTitle">
         <div class="modalHeader">
           <div>
-            <h3 id="offboardingUserModalTitle">Choose User</h3>
-            <p class="metaSmall">Select tenant and pick user for offboarding.</p>
+            <h3 id="offboardingUserModalTitle">Choose user</h3>
+            <p class="metaSmall">Select a tenant and pick the user to offboard</p>
           </div>
-          <button id="offboardingUserModalClose" type="button" aria-label="Close">×</button>
+          <button id="offboardingUserModalClose" class="modalClose" type="button" aria-label="Close">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
-        <div class="grid2">
+        <div class="grid2 gridTenantSearch">
           <div class="field">
             <label for="offboardingUserTenantSelect">Tenant</label>
             <select id="offboardingUserTenantSelect"></select>
           </div>
           <div class="field">
-            <label for="offboardingUserSearch">Search users</label>
-            <input id="offboardingUserSearch" type="search" placeholder="Type name or email" />
+            <label for="offboardingUserSearch">Search</label>
+            <input id="offboardingUserSearch" type="search" class="searchInput" placeholder="Name or email" />
           </div>
         </div>
         <div id="offboardingUserList" class="managerList"></div>
-        <p id="offboardingUserModalError" class="meta"></p>
+        <p id="offboardingUserModalError" class="meta errorText"></p>
       </div>
     </div>
 
@@ -913,21 +910,23 @@
       <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="snipeitAssetModalTitle">
         <div class="modalHeader">
           <div>
-            <h3 id="snipeitAssetModalTitle">Choose Asset</h3>
-            <p class="metaSmall">Only free assets are listed (prefix and Ready to Deploy filter).</p>
+            <h3 id="snipeitAssetModalTitle">Choose asset</h3>
+            <p class="metaSmall">Only free assets are listed (prefix and Ready to Deploy filter)</p>
           </div>
-          <button id="snipeitAssetModalClose" type="button" aria-label="Close">×</button>
+          <button id="snipeitAssetModalClose" class="modalClose" type="button" aria-label="Close">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
         <div class="field">
-          <label for="snipeitAssetSearch">Filter in list</label>
-          <input id="snipeitAssetSearch" type="search" placeholder="Type asset tag, model, notes" />
+          <label for="snipeitAssetSearch" class="srOnly">Filter in list</label>
+          <input id="snipeitAssetSearch" type="search" class="searchInput" placeholder="Filter by asset tag, model, notes" />
         </div>
-        <div id="snipeitAssetList" class="snipeitAssetList"></div>
+        <div id="snipeitAssetList" class="snipeitAssetList managerList"></div>
         <div class="actions">
-          <button id="snipeitAssetApplyBtn" class="primary" type="button">Apply Selection</button>
+          <p id="snipeitAssetModalStatus" class="meta actionsStatus" aria-live="polite"></p>
           <button id="snipeitAssetCancelBtn" class="ghost" type="button">Cancel</button>
+          <button id="snipeitAssetApplyBtn" class="primary" type="button">Apply selection</button>
         </div>
-        <p id="snipeitAssetModalStatus" class="meta"></p>
       </div>
     </div>
 
@@ -936,27 +935,29 @@
       <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="groupPickerModalTitle">
         <div class="modalHeader">
           <div>
-            <h3 id="groupPickerModalTitle">Choose Group</h3>
-            <p class="metaSmall">Select one or more Entra ID groups.</p>
+            <h3 id="groupPickerModalTitle">Choose groups</h3>
+            <p class="metaSmall">Select one or more Entra ID groups</p>
           </div>
-          <button id="groupPickerModalClose" type="button" aria-label="Close">×</button>
+          <button id="groupPickerModalClose" class="modalClose" type="button" aria-label="Close">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
-        <div class="grid2">
+        <div class="grid2 gridTenantSearch">
           <div class="field">
             <label for="groupPickerTenantSelect">Tenant</label>
             <select id="groupPickerTenantSelect"></select>
           </div>
           <div class="field">
-            <label for="groupPickerSearch">Search groups</label>
-            <input id="groupPickerSearch" type="search" placeholder="Type group display name" />
+            <label for="groupPickerSearch">Search</label>
+            <input id="groupPickerSearch" type="search" class="searchInput" placeholder="Group display name" />
           </div>
         </div>
         <div id="groupPickerList" class="managerList"></div>
         <div class="actions">
-          <button id="groupPickerApplyBtn" class="primary" type="button">Apply Selection</button>
+          <p id="groupPickerStatus" class="meta actionsStatus" aria-live="polite"></p>
           <button id="groupPickerCancelBtn" class="ghost" type="button">Cancel</button>
+          <button id="groupPickerApplyBtn" class="primary" type="button">Apply selection</button>
         </div>
-        <p id="groupPickerStatus" class="meta"></p>
       </div>
     </div>
 
@@ -965,17 +966,19 @@
       <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="zammadAgentModalTitle">
         <div class="modalHeader">
           <div>
-            <h3 id="zammadAgentModalTitle">Create Zammad Ticket</h3>
-            <p class="metaSmall">Choose an agent who will own the ticket.</p>
+            <h3 id="zammadAgentModalTitle">Create Zammad ticket</h3>
+            <p class="metaSmall">Choose the agent who will own the ticket</p>
           </div>
-          <button id="zammadAgentModalClose" type="button" aria-label="Close">×</button>
+          <button id="zammadAgentModalClose" class="modalClose" type="button" aria-label="Close">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
         <div id="zammadAgentList" class="managerList"></div>
         <div class="actions">
-          <button id="zammadAgentCreateBtn" class="primary" type="button">Create</button>
+          <p id="zammadAgentStatus" class="meta actionsStatus" aria-live="polite"></p>
           <button id="zammadAgentCancelBtn" class="ghost" type="button">Cancel</button>
+          <button id="zammadAgentCreateBtn" class="primary" type="button">Create ticket</button>
         </div>
-        <p id="zammadAgentStatus" class="meta"></p>
       </div>
     </div>
 
@@ -984,40 +987,47 @@
       <div class="modalContent progressModalContent" role="dialog" aria-modal="true" aria-labelledby="progressModalTitle">
         <div class="modalHeader">
           <div>
-            <h3 id="progressModalTitle">Executing Task...</h3>
+            <h3 id="progressModalTitle">Executing task…</h3>
             <p id="progressModalSubtitle" class="metaSmall"></p>
           </div>
-          <button id="progressModalClose" type="button" aria-label="Close" class="hidden">×</button>
+          <button id="progressModalClose" type="button" aria-label="Close" class="modalClose hidden">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
-        
+
         <div class="progressContainer">
           <div class="progressSpinner hidden" id="progressSpinner">
             <div class="spinner"></div>
-            <p>Processing...</p>
+            <p>Processing…</p>
           </div>
-          
+
           <div class="progressStatus" id="progressStatus">
-            <p id="progressStatusText" class="statusText">Initializing...</p>
+            <span class="spinner spinnerInline" aria-hidden="true"></span>
+            <p id="progressStatusText" class="statusText">Initializing…</p>
           </div>
-          
-          <div class="progressLogs">
-            <label class="metaSmall">Execution Logs</label>
-            <div id="progressLogsList" class="logsList"></div>
-          </div>
-          
+
           <div id="progressComplete" class="progressComplete hidden">
-            <div class="completeIcon">✓</div>
-            <h4>Task Completed Successfully</h4>
+            <div class="completeIcon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+            </div>
+            <h4>Task completed</h4>
             <p id="progressCompleteMessage" class="metaSmall"></p>
           </div>
-          
+
           <div id="progressError" class="progressError hidden">
-            <div class="errorIcon">✕</div>
-            <h4>Task Failed</h4>
+            <div class="errorIcon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </div>
+            <h4>Task failed</h4>
             <p id="progressErrorMessage" class="metaSmall"></p>
           </div>
+
+          <div class="progressLogs">
+            <span class="logsLabel">Execution log</span>
+            <div id="progressLogsList" class="logsList"></div>
+          </div>
         </div>
-        
+
         <div class="actions progressActions">
           <button id="progressModalCloseBtn" type="button" class="primary hidden">Close</button>
         </div>

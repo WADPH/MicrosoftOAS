@@ -29,6 +29,7 @@ function byId(id) {
 
 function applyTheme(theme) {
   const value = theme === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = value;
   document.body.dataset.theme = value;
   try {
     localStorage.setItem("theme", value);
@@ -277,7 +278,7 @@ function renderMentionRows(formType) {
     removeBtn.type = "button";
     removeBtn.className = "mentionRowRemove";
     removeBtn.setAttribute("aria-label", "Remove mention");
-    removeBtn.textContent = "×";
+    removeBtn.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
     removeBtn.addEventListener("click", () => {
       rows.splice(index, 1);
       renderMentionRows(formType);

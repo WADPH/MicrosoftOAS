@@ -420,14 +420,11 @@ function normalizeTenantKey(value) {
 }
 
 function getTenantTagStyles(tenant) {
-  const palette = [
-    { background: "rgba(66, 133, 244, 0.16)", border: "rgba(66, 133, 244, 0.28)", color: "#1a73e8" },
-    { background: "rgba(15, 157, 88, 0.16)", border: "rgba(15, 157, 88, 0.28)", color: "#0f9d58" },
-    { background: "rgba(244, 180, 0, 0.16)", border: "rgba(244, 180, 0, 0.28)", color: "#f4b400" },
-    { background: "rgba(219, 68, 55, 0.16)", border: "rgba(219, 68, 55, 0.28)", color: "#db4437" },
-    { background: "rgba(123, 31, 162, 0.16)", border: "rgba(123, 31, 162, 0.28)", color: "#7b1fa2" },
-    { background: "rgba(0, 172, 193, 0.16)", border: "rgba(0, 172, 193, 0.28)", color: "#00838f" }
-  ];
+  const palette = [1, 2, 3, 4, 5, 6].map((n) => ({
+    background: `var(--tag-${n}-bg)`,
+    border: `var(--tag-${n}-border)`,
+    color: `var(--tag-${n}-fg)`
+  }));
   const key = normalizeTenantKey(tenant);
   if (!key) return {};
   let hash = 0;
@@ -1398,7 +1395,7 @@ function renderOnboardingGroups(task = getCurrentTask()) {
 
     item.innerHTML = `
       <span class="groupTagName">${displayName}</span>
-      <button type="button" class="groupTagRemove" data-group-id="${group.id}" title="Remove">×</button>
+      <button type="button" class="groupTagRemove" data-group-id="${group.id}" title="Remove" aria-label="Remove"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     `;
     wrap.appendChild(item);
   }
@@ -1894,7 +1891,7 @@ function renderReminderList() {
     removeBtn.type = "button";
     removeBtn.className = "mentionRowRemove";
     removeBtn.setAttribute("aria-label", "Remove reminder");
-    removeBtn.textContent = "×";
+    removeBtn.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
     removeBtn.addEventListener("click", () => {
       reminderState.reminders.splice(index, 1);
       renderReminderList();
@@ -3124,7 +3121,7 @@ function createCompanyMatcherCard(entry = {}, tenantOptions = []) {
       if (styles.color) tag.style.color = styles.color;
       tag.innerHTML = `
         <span class="groupTagName">${displayName}</span>
-        <button type="button" class="groupTagRemove" data-group-id="${id}" title="Remove">×</button>
+        <button type="button" class="groupTagRemove" data-group-id="${id}" title="Remove" aria-label="Remove"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       `;
       groupsList.appendChild(tag);
     }

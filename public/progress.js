@@ -18,6 +18,7 @@ function byId(id) {
 
 function applyTheme(theme) {
   const value = theme === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = value;
   document.body.dataset.theme = value;
   try {
     localStorage.setItem("theme", value);
