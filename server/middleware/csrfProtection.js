@@ -4,6 +4,11 @@
 // Origin header, it must match the host serving the app.
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
+function isJsonContentType(contentType) {
+  const mime = String(contentType || "").split(";")[0].trim().toLowerCase();
+  return mime === "application/json" || /^application\/[a-z0-9.+-]+\+json$/.test(mime);
+}
+
 function csrfProtection(req, res, next) {
   if (SAFE_METHODS.has(req.method)) return next();
 
@@ -26,10 +31,12 @@ function csrfProtection(req, res, next) {
   }
 
   // HTML forms always send a form/text Content-Type (even with an empty body), so any
-  // non-JSON Content-Type is rejected. Body-less requests (fetch DELETE) send none and pass.
+  // non-JSON Content-Type is rejected. Body-less requests without a Content-Type pass.
+  // The header is checked directly: req.is() returns null for a request with no body, which
+  // would wrongly reject a body-less DELETE that still declares Content-Type: application/json.
   const contentType = req.get("content-type");
   const hasBody = Number(req.get("content-length") || 0) > 0 || Boolean(req.get("transfer-encoding"));
-  if ((contentType || hasBody) && !req.is("application/json")) {
+  if ((contentType || hasBody) && !isJsonContentType(contentType)) {
     console.warn(`[csrf] Blocked ${req.method} ${req.originalUrl}: content-type ${req.get("content-type") || "none"}`);
     return res.status(415).json({ ok: false, error: "Content-Type must be application/json" });
   }

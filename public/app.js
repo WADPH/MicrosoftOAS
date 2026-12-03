@@ -1665,8 +1665,8 @@ function renderTasks() {
     li.innerHTML = `
       <div class="taskRow">
         <div class="taskMain">
-          <div class="taskName">${(task.fullName || "not specified").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</div>
-          <div class="taskMeta">${(task.startDate || "not specified").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</div>
+          <div class="taskName">${(formValue(task.fullName) || "New employee").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</div>
+          <div class="taskMeta">${(formValue(task.startDate) || "No start date").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</div>
         </div>
         <div class="statusPill ${cls(task.status)}">${(task.status || "pending").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</div>
       </div>
@@ -1979,12 +1979,66 @@ function setInputValue(id, value) {
   if (input) input.value = value;
 }
 
+// The server stores blank task fields as "not specified"; the editor shows them as empty inputs
+function formValue(value) {
+  const clean = String(value ?? "").trim();
+  return clean.toLowerCase() === "not specified" ? "" : clean;
+}
+
+// Mirrors ONBOARDING_REQUIRED_FIELDS in server/routes/tasks.js
+const ONBOARDING_REQUIRED_FIELD_IDS = ["fullName", "firstName", "lastName", "email", "startDate", "company", "companyDomain", "manager"];
+
+function validateOnboardingForm() {
+  const invalid = [];
+  for (const id of ONBOARDING_REQUIRED_FIELD_IDS) {
+    const input = el(id);
+    if (!input) continue;
+    const value = String(input.value || "").trim();
+    // A legacy non-ISO start date can't be shown by the date picker but is kept on save (see buildPatchPayload)
+    const storedStartDate = formValue(getCurrentTask()?.startDate);
+    const keepsLegacyStartDate = id === "startDate" && !value && Boolean(storedStartDate) && !/^\d{4}-\d{2}-\d{2}$/.test(storedStartDate);
+    const ok = keepsLegacyStartDate || (Boolean(value) && (id !== "email" || value.includes("@")));
+    input.classList.toggle("fieldInvalid", !ok);
+    if (!ok) invalid.push(input);
+  }
+  const residency = el("isResident");
+  if (residency) {
+    const ok = !state.pto.enabled || residency.value !== "";
+    residency.classList.toggle("fieldInvalid", !ok);
+    if (!ok) invalid.push(residency);
+  }
+  if (invalid.length > 0) {
+    invalid[0].focus();
+    const labels = invalid.map((input) => {
+      const label = document.querySelector(`label[for="${input.id}"]`);
+      return (label?.firstChild?.textContent || input.id).trim();
+    });
+    throw new Error(`Fill in required fields: ${labels.join(", ")}`);
+  }
+}
+
+function setupRequiredFieldReset() {
+  for (const id of [...ONBOARDING_REQUIRED_FIELD_IDS, "isResident"]) {
+    const input = el(id);
+    if (!input) continue;
+    const clear = () => input.classList.remove("fieldInvalid");
+    input.addEventListener("input", clear);
+    input.addEventListener("change", clear);
+  }
+}
+
+function clearRequiredFieldMarks() {
+  for (const id of [...ONBOARDING_REQUIRED_FIELD_IDS, "isResident"]) {
+    el(id)?.classList.remove("fieldInvalid");
+  }
+}
+
 function usePtoPositionSelect() {
   return state.pto.enabled && state.pto.positions.length > 0;
 }
 
 function renderPositionField(value) {
-  const raw = String(value || "").trim();
+  const raw = formValue(value);
   const select = el("positionSelect");
   const input = el("position");
   const useSelect = usePtoPositionSelect();
@@ -2142,16 +2196,17 @@ function selectTask(id) {
   state.onboardingGroupSelectionTouched = false;
 
   setTextValue("taskId", task.id);
-  setInputValue("fullName", task.fullName || "");
-  setInputValue("firstName", task.firstName || "");
-  setInputValue("lastName", task.lastName || "");
-  setInputValue("startDate", task.startDate || "");
+  clearRequiredFieldMarks();
+  setInputValue("fullName", formValue(task.fullName));
+  setInputValue("firstName", formValue(task.firstName));
+  setInputValue("lastName", formValue(task.lastName));
+  setInputValue("startDate", formValue(task.startDate));
 
-  setInputValue("email", task.email || "");
-  setInputValue("company", task.company || "");
-  renderPositionField(task.position || "");
-  setInputValue("phone", task.phone || "");
-  setInputValue("manager", task.manager || "");
+  setInputValue("email", formValue(task.email));
+  setInputValue("company", formValue(task.company));
+  renderPositionField(formValue(task.position));
+  setInputValue("phone", formValue(task.phone));
+  setInputValue("manager", formValue(task.manager));
   setInputValue("note", task.note || "");
   // The server never returns the password itself, only whether a per-task one is set
   setInputValue("userTempPass", "");
@@ -3490,6 +3545,7 @@ function buildPatchPayload() {
 async function saveTask() {
   if (!state.selectedId) return;
 
+  validateOnboardingForm();
   const payload = buildPatchPayload();
   await api(`/tasks/${state.selectedId}`, {
     method: "PATCH",
@@ -3610,6 +3666,7 @@ async function deleteTask() {
 }
 
 function setupActions() {
+  setupRequiredFieldReset();
   setupDatePicker(el("offboardingDateInput"));
   setupDatePicker(el("startDate"));
   setupDatePicker(el("leaveDate"));

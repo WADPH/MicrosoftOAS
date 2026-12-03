@@ -244,17 +244,22 @@ async function createUser(task, tenantKey) {
   if (!configuredTempPassword) {
     throw new Error("Temporary password is required. Set USER_TEMP_PASS or provide password in UI.");
   }
+  // Task fields left blank are stored as the "not specified" placeholder; never send it to Entra
+  const optional = (value) => {
+    const clean = String(value ?? "").trim();
+    return clean && clean.toLowerCase() !== "not specified" ? clean : undefined;
+  };
   const payload = {
     accountEnabled: true,
     displayName: task.fullName,
     mailNickname: buildMailNickname(task.email),
     userPrincipalName: task.email,
-    givenName: task.firstName || undefined,
-    surname: task.lastName || undefined,
-    companyName: task.company || undefined,
+    givenName: optional(task.firstName),
+    surname: optional(task.lastName),
+    companyName: optional(task.company),
     usageLocation,
-    jobTitle: task.position || undefined,
-    mobilePhone: task.phone || undefined,
+    jobTitle: optional(task.position),
+    mobilePhone: optional(task.phone),
     passwordProfile: {
       forceChangePasswordNextSignIn: true,
       password: configuredTempPassword

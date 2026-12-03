@@ -46,6 +46,44 @@ const { createExecutionLogger, createLogCollector } = require("../services/execu
 
 const router = express.Router();
 
+// Fields an onboarding task must have before it can be saved from the editor or approved:
+// Graph needs displayName + UPN (and given/surname for the account), the start date drives
+// reminders/PTO, company + domain pick the tenant/balance, and the HR form already requires
+// the line manager. Residency is required only when PTO is enabled (same rule as the HR form).
+const ONBOARDING_REQUIRED_FIELDS = [
+  ["fullName", "Full name"],
+  ["firstName", "First name"],
+  ["lastName", "Last name"],
+  ["email", "UPN / Email"],
+  ["startDate", "Start date"],
+  ["company", "Company"],
+  ["companyDomain", "Company domain"],
+  ["manager", "Line manager"]
+];
+
+function isFilledValue(value) {
+  const clean = String(value ?? "").trim();
+  return Boolean(clean) && clean.toLowerCase() !== NOT_SPECIFIED;
+}
+
+// Returns labels of missing/invalid required fields. With `onlyPresentIn`, only the keys sent
+// in that object are checked (a status-only PATCH must not be blocked by other fields).
+function findMissingOnboardingFields(task, onlyPresentIn = null) {
+  const shouldCheck = (key) => !onlyPresentIn || Object.prototype.hasOwnProperty.call(onlyPresentIn, key);
+  const missing = [];
+  for (const [key, label] of ONBOARDING_REQUIRED_FIELDS) {
+    if (!shouldCheck(key)) continue;
+    const value = task[key];
+    if (!isFilledValue(value) || (key === "email" && !String(value).includes("@"))) {
+      missing.push(label);
+    }
+  }
+  if (isPtoEnabled() && shouldCheck("isResident") && typeof task.isResident !== "boolean") {
+    missing.push("Residency");
+  }
+  return missing;
+}
+
 
 function hasSkuAssigned(user, skuId) {
   const targetSku = String(skuId || "").trim().toLowerCase();
@@ -485,6 +523,17 @@ router.patch("/:id", async (req, res) => {
     }
   }
 
+  const taskBeforeUpdate = getTaskById(req.params.id);
+  if (!taskBeforeUpdate) {
+    return res.status(404).json({ error: "Task not found" });
+  }
+  if (taskBeforeUpdate.taskType !== "offboarding") {
+    const missing = findMissingOnboardingFields(updates, updates);
+    if (missing.length > 0) {
+      return res.status(400).json({ error: `Required fields are missing: ${missing.join(", ")}` });
+    }
+  }
+
   if (Object.prototype.hasOwnProperty.call(updates, "snipeitAssets")) {
     try {
       updates.snipeitAssets = validateSnipeitAssetsInput(updates.snipeitAssets);
@@ -494,11 +543,7 @@ router.patch("/:id", async (req, res) => {
     }
   }
   if (["isResident", "fullNameAzerbaijani", "leaveDate", "startDate"].some((key) => Object.prototype.hasOwnProperty.call(updates, key))) {
-    const currentTask = getTaskById(req.params.id);
-    if (!currentTask) {
-      return res.status(404).json({ error: "Task not found" });
-    }
-    const ptoFields = validatePtoFields(updates, currentTask);
+    const ptoFields = validatePtoFields(updates, taskBeforeUpdate);
     if (ptoFields.error) {
       return res.status(400).json({ error: ptoFields.error });
     }
@@ -625,8 +670,9 @@ router.post("/:id/approve", async (req, res) => {
     return res.status(404).json({ error: "Task not found" });
   }
 
-  if (!existingTask.email || !String(existingTask.email).includes("@")) {
-    return res.status(400).json({ error: "Task email is empty. Please update before approve." });
+  const missingForApprove = findMissingOnboardingFields(existingTask);
+  if (missingForApprove.length > 0) {
+    return res.status(400).json({ error: `Fill in required fields before approve: ${missingForApprove.join(", ")}` });
   }
 
   updateTaskById(existingTask.id, { status: "processing", errorMessage: "" });
