@@ -1571,12 +1571,29 @@ body[data-theme="light"] .logoDark { display: none !important; }
   text-align: left;
 }
 
-.employeePick > div.managerEmpty {
+/* Stacked: name above email. Admin JS keeps .managerEmpty after selection,
+   so the empty look applies only while the box holds plain text. */
+.employeePick > div {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.employeePick > div > .assetMeta {
+  margin-top: 0;
+}
+
+.employeePick > div.managerEmpty:not(:has(> *)) {
   border-style: dashed;
   border-color: var(--border-strong);
   background: transparent;
+  color: var(--text-3);
+}
+
+.employeePick > div.managerEmpty:has(> *) {
+  color: var(--text);
 }
 
 .field .employeePick {
@@ -1889,7 +1906,9 @@ body[data-theme="light"] .logoDark { display: none !important; }
 
 .managerItem {
   display: grid;
+  justify-content: stretch;
   justify-items: start;
+  align-content: start;
   gap: 2px;
   width: 100%;
   height: auto;
