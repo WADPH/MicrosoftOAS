@@ -222,8 +222,7 @@ PTO_API_URL=https://pto.example.com
 PTO_API_SCOPE=api://<pto-app-id>/.default
 PTO_TENANT=COMPANY1
 
-# Debugging (set to false in production)
-WEBHOOK_DEBUG=false
+# Debugging
 TEST_RECIPIENT=  # Optional: redirect all emails to this address for testing
 ```
 
@@ -686,7 +685,7 @@ Mobile number: [Phone]
 - Incomplete tasks can be edited/updated through the web dashboard
 
 ### Debugging
-- Set `WEBHOOK_DEBUG=true` to log incoming webhook payloads (disable in production for security)
+- The webhook always logs a short preview of each incoming message and the full text when parsing fails (`[webhook]` lines)
 - Check application logs for detailed error information
 - Use Docker logs for container-based deployments: `docker-compose logs -f`
 
@@ -695,7 +694,6 @@ Mobile number: [Phone]
 - Use strong `SESSION_SECRET` (generate with: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`)
 - Configure `REDIRECT_URI` with your production domain
 - Ensure SSL/TLS is enabled (use reverse proxy like Nginx)
-- Set `WEBHOOK_DEBUG=false`
 - Use `TEST_RECIPIENT` only for testing, disable in production
 - Regularly rotate client secrets and API tokens
 
@@ -715,7 +713,7 @@ Mobile number: [Phone]
 
 ### Webhook requests failing
 - Verify `TEAMS_OUTGOING_WEBHOOK_SECRET` matches Teams webhook configuration
-- Enable `WEBHOOK_DEBUG=true` to see incoming payloads
+- Check the `[webhook]` lines in the app logs: they show a preview of every incoming message
 - Check firewall/network allows incoming requests from Teams
 
 ### Emails not sending

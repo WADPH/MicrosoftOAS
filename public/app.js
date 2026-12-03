@@ -91,14 +91,10 @@ const OFFBOARDING_STATUS_OPTIONS = ["error", "pending", "done"];
 const ONBOARDING_FILTER_STATUSES = ["done", "provisioned", "unlicensed", "pending", "error"];
 const OFFBOARDING_FILTER_STATUSES = ["done", "pending", "error"];
 
+// Browser-console log for the auth/startup flow. (It used to also POST to /debug/log, an endpoint
+// the server never had: every page load produced 404s and sent /auth/user data nowhere.)
 function serverLog(message, level = "INFO") {
   console.log(`[${level}] ${message}`);
-  // Also send to server for debugging
-  fetch("/debug/log", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message, level })
-  }).catch(() => {});
 }
 
 async function checkAuthStatus() {

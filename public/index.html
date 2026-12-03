@@ -808,17 +808,28 @@
         </div>
 
         <div class="settingsSection">
-          <h3>Environment</h3>
-          <p class="metaSmall">Secrets and deployment parameters. Read-only here: set them in <code>.env</code> and restart the app.</p>
-          <ul class="settingsList">
-            <li><code>PORT</code>, <code>SESSION_SECRET</code><span>Server</span></li>
-            <li><code>TENANTS</code>, <code>&lt;TENANT&gt;_TENANT_ID / _CLIENT_ID / _CLIENT_SECRET</code><span>Entra ID applications: <strong id="envTenants">-</strong></span></li>
-            <li><code>REDIRECT_URI</code><span>SSO callback URL: <strong id="envRedirectUri">-</strong></span></li>
-            <li><code>MAIL_SENDER_UPN</code><span>Mailbox that sends mail: <strong id="envMailSender">-</strong></span></li>
-            <li><code>DEFAULT_USAGE_LOCATION</code>, <code>USER_TEMP_PASS</code><span>New user defaults</span></li>
-            <li><code>SNIPEIT_URL</code>, <code>SNIPEIT_API_KEY</code>, <code>ZAMMAD_URL</code>, <code>ZAMMAD_API_TOKEN</code>, <code>TEAMS_NOTIFICATIONS_WEBHOOK_URL</code>, <code>PTO_API_*</code><span>Integration endpoints and keys</span></li>
-            <li><code>TEAMS_OUTGOING_WEBHOOK_SECRET</code>, <code>API_CLIENTS</code>, <code>API_CLIENT_*_KEY</code><span>Inbound webhook / API secrets</span></li>
-          </ul>
+          <!-- Collapsed by default; each <li> must have exactly two children (key names, description): it is a 2-column grid -->
+          <details class="mailDetails envDetails">
+            <summary>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span class="mailSummaryText">
+                <span class="optionTitle">Environment</span>
+                <span class="optionHint">Secrets and deployment parameters. Read-only here: set them in <code>.env</code> and restart the app.</span>
+              </span>
+            </summary>
+            <div class="mailBody">
+              <ul class="settingsList">
+                <li><span class="envKeys"><code>PORT</code>, <code>SESSION_SECRET</code></span><span>Server</span></li>
+                <li><span class="envKeys"><code>TENANTS</code>, <code>&lt;TENANT&gt;_TENANT_ID / _CLIENT_ID / _CLIENT_SECRET</code></span><span>Entra ID applications: <strong id="envTenants">-</strong></span></li>
+                <li><span class="envKeys"><code>REDIRECT_URI</code></span><span>SSO callback URL: <strong id="envRedirectUri">-</strong></span></li>
+                <li><span class="envKeys"><code>MAIL_SENDER_UPN</code></span><span>Mailbox that sends mail: <strong id="envMailSender">-</strong></span></li>
+                <li><span class="envKeys"><code>DEFAULT_USAGE_LOCATION</code>, <code>USER_TEMP_PASS</code></span><span>New user defaults</span></li>
+                <li><span class="envKeys"><code>SNIPEIT_URL</code>, <code>SNIPEIT_API_KEY</code>, <code>ZAMMAD_URL</code>, <code>ZAMMAD_API_TOKEN</code>, <code>TEAMS_NOTIFICATIONS_WEBHOOK_URL</code>, <code>PTO_API_*</code></span><span>Integration endpoints and keys (status is shown in each integration section below)</span></li>
+                <li><span class="envKeys"><code>TEAMS_OUTGOING_WEBHOOK_SECRET</code>, <code>API_CLIENTS</code>, <code>API_CLIENT_*_KEY</code></span><span>Inbound webhook / API secrets</span></li>
+                <li><span class="envKeys"><code>TEST_RECIPIENT</code></span><span>Debug: send every email to one test address</span></li>
+              </ul>
+            </div>
+          </details>
           <p id="envTestRecipientWarning" class="metaSmall hidden"><strong>TEST_RECIPIENT is set:</strong> every email goes to the test address instead of the recipients below.</p>
         </div>
 
