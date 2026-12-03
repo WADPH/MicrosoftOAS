@@ -1571,6 +1571,60 @@ body[data-theme="light"] .logoDark { display: none !important; }
   display: none;
 }
 
+.statusMsg.isInfo {
+  color: var(--info-fg);
+  background: var(--info-bg);
+  border-bottom-color: var(--info-border);
+}
+
+.statusPill.unsaved {
+  color: var(--warning-fg);
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+}
+
+/* Confirmation dialog (e.g. discard unsaved draft) */
+.confirmModal {
+  padding-top: 28px;
+  text-align: center;
+}
+
+.confirmModal h3 {
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+
+.confirmModal .meta {
+  max-width: 380px;
+  margin: 0 auto;
+  line-height: 1.55;
+}
+
+.confirmModal strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.confirmIcon {
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+}
+
+.confirmIcon .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.confirmModal > .actions {
+  justify-content: flex-end;
+}
+
 .statusMsg.isError {
   color: var(--danger-fg);
   background: var(--danger-bg);
@@ -3172,6 +3226,212 @@ body[data-theme="light"] .logoDark { display: none !important; }
 .skelDot { width: 28px; height: 28px; border-radius: 999px; flex: none; }
 .skelLine { flex: 1; height: 2px; border-radius: 2px; }
 .skelText { width: 60%; height: 12px; }
+
+/* ---------- Admin page skeleton ---------- */
+.appSkeleton {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* gone as soon as app.js shows the login screen or the app */
+body:has(#loginScreen:not(.hidden)) #appSkeleton,
+body:has(#appScreen:not(.hidden)) #appSkeleton {
+  display: none;
+}
+
+.skelLayout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(300px, 1fr) minmax(0, 1240px);
+  gap: 16px;
+  overflow: hidden;
+}
+
+.skelRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.skelBetween {
+  justify-content: space-between;
+  padding-left: 4px;
+}
+
+.skelPushRight {
+  margin-left: auto;
+  gap: 8px;
+}
+
+.appSkeleton .skel {
+  height: 13px;
+}
+
+.skelIcon {
+  width: 20px;
+  height: 20px !important;
+  border-radius: 6px;
+}
+
+.skelSub {
+  height: 10px !important;
+}
+
+.skelListHead {
+  display: grid;
+  gap: 14px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.skelList {
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+}
+
+.skelTask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 12px;
+}
+
+.skelTask > span:first-child {
+  flex: 1;
+  display: grid;
+  gap: 8px;
+}
+
+.appSkeleton .skelPill {
+  height: 20px;
+}
+
+.skelHero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 84px;
+  padding: 16px 20px 16px 24px;
+}
+
+.skelAvatar {
+  width: 48px;
+  height: 48px !important;
+  border-radius: 999px;
+  flex: none;
+}
+
+.skelHeroText {
+  display: grid;
+  gap: 8px;
+}
+
+.skelTabs {
+  display: flex;
+  gap: 24px;
+  padding: 14px 26px;
+  border-bottom: 1px solid var(--border);
+}
+
+.skelBody {
+  padding: 0 24px;
+}
+
+.skelSection {
+  display: grid;
+  grid-template-columns: minmax(160px, 220px) minmax(0, 1fr);
+  gap: 8px 32px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.skelSectionHead {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.skelFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 16px;
+}
+
+.skelField {
+  display: grid;
+  gap: 8px;
+}
+
+.skelFull {
+  grid-column: 1 / -1;
+}
+
+.skelLabel {
+  width: 90px;
+  height: 10px !important;
+}
+
+.appSkeleton .skelInput {
+  height: 36px;
+  border-radius: var(--radius);
+}
+
+/* start-up failed: swap the shimmer for a clear message */
+.skelFailed {
+  display: none;
+}
+
+.appSkeleton.failed .skelFailed {
+  position: absolute;
+  inset: 56px 0 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+
+.appSkeleton.failed .skel {
+  animation: none;
+}
+
+.skelFailedBox {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 360px;
+  padding: 28px 32px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.skelFailedBox button {
+  margin-top: 8px;
+}
+
+@media (max-width: 1100px) {
+  .skelSection {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 980px) {
+  .skelLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .skelLayout > .panel:last-child {
+    display: none;
+  }
+}
 
 @keyframes skeletonShimmer {
   0% { background-position: 100% 0; }

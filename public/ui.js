@@ -8,6 +8,24 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
+
+  /* ---------------- start-up skeleton ----------------
+     CSS hides it once app.js reveals the login or the app. If start-up
+     fails before that (app.js has no catch), show an error instead of an
+     endless shimmer. */
+  const skeleton = $("appSkeleton");
+  if (skeleton) {
+    const stillLoading = () => getComputedStyle(skeleton).display !== "none";
+    const fail = () => {
+      if (!stillLoading()) return;
+      skeleton.classList.add("failed");
+      skeleton.removeAttribute("aria-busy");
+    };
+    window.addEventListener("unhandledrejection", fail);
+    window.addEventListener("error", fail);
+    $("appSkeletonReloadBtn")?.addEventListener("click", () => window.location.reload());
+  }
+
   const panel = $("detailsPanel");
   if (!panel) return;
 
@@ -102,6 +120,90 @@
     }
   });
 
+  /* ---------------- unsaved offboarding draft guard ----------------
+     A new offboarding task exists only in the browser until it is saved.
+     Intercept (capture phase) the clicks that would throw it away, ask
+     first, then replay the original click if the user confirms. */
+  const draftModal = $("discardDraftModal");
+  let pendingLeave = null;
+  let replaying = false;
+  let allowUnload = false;
+
+  function hasDraft() {
+    try {
+      // defined in app.js (global function)
+      return typeof hasUnsavedOffboardingDraft === "function" && hasUnsavedOffboardingDraft(); // eslint-disable-line no-undef
+    } catch {
+      return false;
+    }
+  }
+
+  function draftUserLabel() {
+    const user = readState()?.offboarding?.selectedUser;
+    return user?.displayName || user?.userPrincipalName || user?.mail || "this user";
+  }
+
+  function openDraftModal(proceed) {
+    pendingLeave = proceed;
+    setText($("discardDraftUser"), draftUserLabel());
+    draftModal.classList.remove("hidden");
+    draftModal.setAttribute("aria-hidden", "false");
+    $("discardDraftKeepBtn")?.focus();
+  }
+
+  function closeDraftModal() {
+    draftModal.classList.add("hidden");
+    draftModal.setAttribute("aria-hidden", "true");
+    pendingLeave = null;
+  }
+
+  // Clicks that would discard the draft
+  function leavingTarget(target) {
+    if (!(target instanceof Element) || target.closest("#discardDraftModal")) return null;
+    const li = target.closest("#taskList li");
+    if (li && readState()?.taskMode === "offboarding" && li.querySelector(".taskRow")) return li;
+    return target.closest("#offboardingNewBtn, #progressToggleBtn, #logoutBtn, .topbarBrand");
+  }
+
+  if (draftModal) {
+    document.addEventListener("click", (event) => {
+      if (replaying || !hasDraft()) return;
+      const target = leavingTarget(event.target);
+      if (!target) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      openDraftModal(() => {
+        // Only real page exits skip the browser's unload prompt; switching
+        // tasks keeps the page, so later drafts must stay protected.
+        if (target.matches("#progressToggleBtn, #logoutBtn, .topbarBrand")) allowUnload = true;
+        replaying = true;
+        try {
+          target.click();
+        } finally {
+          replaying = false;
+        }
+      });
+    }, true);
+
+    $("discardDraftKeepBtn")?.addEventListener("click", closeDraftModal);
+    $("discardDraftOverlay")?.addEventListener("click", closeDraftModal);
+    $("discardDraftLeaveBtn")?.addEventListener("click", () => {
+      const proceed = pendingLeave;
+      closeDraftModal();
+      if (proceed) proceed();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !draftModal.classList.contains("hidden")) closeDraftModal();
+    });
+
+    // Reload / close tab / typed URL: the browser's own confirmation
+    window.addEventListener("beforeunload", (event) => {
+      if (allowUnload || !hasDraft()) return;
+      event.preventDefault();
+      event.returnValue = "";
+    });
+  }
+
   /* ---------------- header (who / status) ---------------- */
   const STATUS_CLASS = (status) => {
     const s = String(status || "").toLowerCase();
@@ -182,8 +284,13 @@
     const status = statusSel && statusSel.value ? statusSel.value : "";
     const pill = $("heroStatus");
     const showStatus = Boolean(status) && (mode === "onboarding" ? Boolean(st?.selectedId) : Boolean(st?.offboardingSelectedId));
-    setClass(pill, `statusPill ${showStatus ? STATUS_CLASS(status) : "pending hidden"}`);
-    if (showStatus) setText(pill, selectedText(statusSel) || status);
+    if (mode === "offboarding" && hasDraft()) {
+      setClass(pill, "statusPill unsaved");
+      setText(pill, "Unsaved");
+    } else {
+      setClass(pill, `statusPill ${showStatus ? STATUS_CLASS(status) : "pending hidden"}`);
+      if (showStatus) setText(pill, selectedText(statusSel) || status);
+    }
   }
 
   /* ---------------- tab badges ---------------- */
@@ -236,7 +343,9 @@
       if (!node) continue;
       const text = node.textContent || "";
       const isError = /fail|error|required|invalid|must|cannot|can't|unable/i.test(text);
+      const isInfo = !isError && /^(loading|new )/i.test(text);
       if (node.classList.contains("isError") !== isError) node.classList.toggle("isError", isError);
+      if (node.classList.contains("isInfo") !== isInfo) node.classList.toggle("isInfo", isInfo);
     }
   }
 

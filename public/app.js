@@ -914,6 +914,12 @@ function fillOffboardingLicenseCancelMailFromState() {
   refreshOffboardingLicenseCancelVisibility();
 }
 
+// A new offboarding task lives only in the browser until it is saved
+// (saving needs a user, so it can't be created empty on "New" like onboarding).
+function hasUnsavedOffboardingDraft() {
+  return !state.offboardingSelectedId && Boolean(state.offboarding.selectedUser);
+}
+
 function resetOffboardingState() {
   state.offboardingSelectedId = null;
   state.offboarding.selectedUser = null;
@@ -1019,15 +1025,15 @@ async function selectOffboardingTask(id) {
     try {
       el("offboardingStatus").textContent = "Loading related accounts and assets...";
       await loadOffboardingAccountAndAssets();
-      el("offboardingStatus").textContent = `Loaded offboarding task ${task.id} (auto-detected related data)`;
+      el("offboardingStatus").textContent = "";
     } catch (error) {
-      el("offboardingStatus").textContent = `Loaded offboarding task ${task.id}, but related data failed: ${error.message}`;
+      el("offboardingStatus").textContent = `Failed to load related accounts and assets: ${error.message}`;
     }
     return;
   }
 
   displayOffboardingLogs(task);
-  el("offboardingStatus").textContent = `Loaded offboarding task ${task.id}`;
+  el("offboardingStatus").textContent = "";
 }
 
 async function loadOffboardingMeta() {
@@ -2385,7 +2391,8 @@ async function loadOffboardingTasks() {
   if (state.offboardingSelectedId && !state.offboardingTasks.some((task) => task.id === state.offboardingSelectedId)) {
     state.offboardingSelectedId = null;
   }
-  if (!state.offboardingSelectedId && state.offboardingTasks.length > 0) {
+  // Don't auto-open the first task over an unsaved draft (it would silently drop it)
+  if (!state.offboardingSelectedId && state.offboardingTasks.length > 0 && !hasUnsavedOffboardingDraft()) {
     state.offboardingSelectedId = state.offboardingTasks[0].id;
   }
   renderCurrentTaskList();
@@ -3815,7 +3822,7 @@ function setupActions() {
   if (offboardingNewBtn) {
     offboardingNewBtn.onclick = () => {
       resetOffboardingState();
-      el("offboardingStatus").textContent = "New offboarding draft";
+      el("offboardingStatus").textContent = "New offboarding task: choose a user, then Save to keep it";
     };
   }
 

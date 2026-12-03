@@ -18,6 +18,104 @@
     <link rel="icon" type="image/png" href="./images/favicon.png">
   </head>
   <body>
+    <!-- ============ Loading skeleton ============
+         Visible from the first paint; hidden by CSS as soon as app.js shows
+         either the login screen or the app. No class "layout" here on purpose
+         (app.js looks it up with querySelector). -->
+    <div id="appSkeleton" class="appSkeleton" aria-busy="true">
+      <span class="srOnly">Loading the dashboard…</span>
+      <header class="topbar" aria-hidden="true">
+        <div class="topbarLeft">
+          <span class="topbarBrand">
+            <img class="logoLight" src="/images/oas-light.png" alt="" />
+            <img class="logoDark" src="/images/oas.png" alt="" />
+          </span>
+        </div>
+        <div class="topbarRight skelRow">
+          <span class="skel" style="width: 64px; height: 14px"></span>
+          <span class="skel skelIcon"></span>
+          <span class="skel skelIcon"></span>
+          <span class="skel" style="width: 150px; height: 14px"></span>
+        </div>
+      </header>
+
+      <div class="container" aria-hidden="true">
+        <div class="skelLayout">
+          <section class="panel">
+            <div class="skelListHead">
+              <span class="skel" style="height: 34px; border-radius: 8px"></span>
+              <div class="skelRow skelBetween">
+                <span class="skel" style="width: 44px; height: 11px"></span>
+                <span class="skelRow">
+                  <span class="skel skelIcon"></span>
+                  <span class="skel skelIcon"></span>
+                  <span class="skel" style="width: 72px; height: 30px; border-radius: 8px"></span>
+                </span>
+              </div>
+            </div>
+            <div class="skelList">
+              <div class="skelTask"><span><span class="skel" style="width: 62%"></span><span class="skel skelSub" style="width: 34%"></span></span><span class="skel skelPill"></span></div>
+              <div class="skelTask"><span><span class="skel" style="width: 48%"></span><span class="skel skelSub" style="width: 34%"></span></span><span class="skel skelPill"></span></div>
+              <div class="skelTask"><span><span class="skel" style="width: 70%"></span><span class="skel skelSub" style="width: 34%"></span></span><span class="skel skelPill"></span></div>
+              <div class="skelTask"><span><span class="skel" style="width: 55%"></span><span class="skel skelSub" style="width: 34%"></span></span><span class="skel skelPill"></span></div>
+              <div class="skelTask"><span><span class="skel" style="width: 44%"></span><span class="skel skelSub" style="width: 34%"></span></span><span class="skel skelPill"></span></div>
+              <div class="skelTask"><span><span class="skel" style="width: 66%"></span><span class="skel skelSub" style="width: 34%"></span></span><span class="skel skelPill"></span></div>
+              <div class="skelTask"><span><span class="skel" style="width: 52%"></span><span class="skel skelSub" style="width: 34%"></span></span><span class="skel skelPill"></span></div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="skelHero">
+              <span class="skel skelAvatar"></span>
+              <span class="skelHeroText">
+                <span class="skel" style="width: 120px; height: 10px"></span>
+                <span class="skel" style="width: 220px; height: 18px"></span>
+                <span class="skel" style="width: 320px; height: 12px"></span>
+              </span>
+              <span class="skelRow skelPushRight">
+                <span class="skel" style="width: 58px; height: 36px; border-radius: 8px"></span>
+                <span class="skel" style="width: 104px; height: 36px; border-radius: 8px"></span>
+                <span class="skel" style="width: 36px; height: 36px; border-radius: 8px"></span>
+              </span>
+            </div>
+            <div class="skelTabs">
+              <span class="skel" style="width: 48px"></span>
+              <span class="skel" style="width: 56px"></span>
+              <span class="skel" style="width: 72px"></span>
+              <span class="skel" style="width: 52px"></span>
+              <span class="skel" style="width: 56px"></span>
+            </div>
+            <div class="skelBody">
+              <div class="skelSection">
+                <span class="skelSectionHead"><span class="skel" style="width: 70px"></span><span class="skel skelSub" style="width: 150px"></span></span>
+                <span class="skelFields">
+                  <span class="skelField skelFull"><span class="skel skelLabel"></span><span class="skel skelInput"></span></span>
+                  <span class="skelField"><span class="skel skelLabel"></span><span class="skel skelInput"></span></span>
+                  <span class="skelField"><span class="skel skelLabel"></span><span class="skel skelInput"></span></span>
+                </span>
+              </div>
+              <div class="skelSection">
+                <span class="skelSectionHead"><span class="skel" style="width: 64px"></span><span class="skel skelSub" style="width: 170px"></span></span>
+                <span class="skelFields">
+                  <span class="skelField"><span class="skel skelLabel"></span><span class="skel skelInput"></span></span>
+                  <span class="skelField"><span class="skel skelLabel"></span><span class="skel skelInput"></span></span>
+                  <span class="skelField skelFull"><span class="skel skelLabel"></span><span class="skel skelInput"></span></span>
+                </span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div class="skelFailed" role="alert">
+        <div class="skelFailedBox">
+          <h3>Couldn't load the dashboard</h3>
+          <p class="meta">Check your connection or try again in a moment.</p>
+          <button id="appSkeletonReloadBtn" class="primary" type="button">Reload</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ============ Login ============ -->
     <div id="loginScreen" class="loginScreen hidden">
       <div class="loginBox">
@@ -661,6 +759,25 @@
     </div>
 
     <!-- ============ Modals ============ -->
+    <!-- Shown by ui.js when leaving an unsaved new offboarding task -->
+    <div id="discardDraftModal" class="modal hidden" aria-hidden="true">
+      <div id="discardDraftOverlay" class="modalOverlay"></div>
+      <div class="modalContent modalSm confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="discardDraftTitle" aria-describedby="discardDraftText">
+        <div class="confirmIcon" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></svg>
+        </div>
+        <h3 id="discardDraftTitle">Discard unsaved offboarding task?</h3>
+        <p id="discardDraftText" class="meta">
+          The offboarding task for <strong id="discardDraftUser">this user</strong> hasn't been saved yet.
+          If you leave now, the selected user and all settings will be lost.
+        </p>
+        <div class="actions">
+          <button id="discardDraftLeaveBtn" class="danger" type="button">Discard and leave</button>
+          <button id="discardDraftKeepBtn" class="primary" type="button">Keep editing</button>
+        </div>
+      </div>
+    </div>
+
     <div id="taskStatusHelpModal" class="modal hidden" aria-hidden="true">
       <div id="taskStatusHelpOverlay" class="modalOverlay"></div>
       <div class="modalContent modalSm" role="dialog" aria-modal="true" aria-labelledby="taskStatusHelpTitle">
