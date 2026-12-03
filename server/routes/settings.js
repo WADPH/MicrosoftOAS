@@ -1,26 +1,34 @@
 const express = require("express");
-const { EDITABLE_KEYS, RESTRICTED_KEYS, getCurrentSettings, updateSettings } = require("../services/settingsStore");
+const { getSettingsForUi, updateSettings } = require("../services/settingsService");
 
 const router = express.Router();
 
+function sendError(res, error, fallback) {
+  const status = Number(error.status || 500);
+  if (status >= 500) console.error("[settings]", error);
+  return res.status(status).json({ ok: false, error: error.message || fallback });
+}
+
+// { revision, updatedAt, updatedBy, settings, environment }
 router.get("/", (req, res) => {
-  const values = getCurrentSettings();
-  return res.json({
-    editableKeys: EDITABLE_KEYS,
-    restrictedKeys: RESTRICTED_KEYS,
-    tenants: values.tenants,
-    companies: values.companies,
-    values
-  });
+  try {
+    return res.json({ ok: true, ...getSettingsForUi() });
+  } catch (error) {
+    return sendError(res, error, "Failed to load settings");
+  }
 });
 
+// Body: { revision, settings: { <section>: {...} } } - sections not sent are left unchanged
 router.patch("/", (req, res) => {
   try {
-    const values = updateSettings(req.body || {});
-    return res.json({ ok: true, tenants: values.tenants, companies: values.companies, values });
+    const body = req.body || {};
+    const result = updateSettings(body.settings, {
+      revision: body.revision,
+      userEmail: String(req.user?.email || req.session?.user?.email || "").trim().toLowerCase()
+    });
+    return res.json({ ok: true, ...result });
   } catch (error) {
-    const status = Number(error.status || 500);
-    return res.status(status).json({ ok: false, error: error.message || "Failed to update settings" });
+    return sendError(res, error, "Failed to update settings");
   }
 });
 

@@ -1,27 +1,25 @@
 const { graphRequest } = require("./graph");
+const { getSettings } = require("./settingsService");
 
-const TEST_RECIPIENT = process.env.TEST_RECIPIENT || "";
-
-function parseRecipients(rawValue) {
-  if (!rawValue) return [];
-  return String(rawValue)
-    .split(",")
-    .map((x) => x.trim())
-    .filter(Boolean);
-}
+// Recipient groups from Settings (server/db/settings.json)
+const RECIPIENT_SOURCES = {
+  LICENSE_REQUEST: (settings) => settings.mail.licenseRequest,
+  ASSETS_REQUEST: (settings) => settings.mail.assetsRequest,
+  REMINDER_NOTIFICATION: (settings) => settings.reminders.notify
+};
 
 function getRecipientConfig(key) {
-  const to = parseRecipients(process.env[`${key}_TO`]);
-  const cc = parseRecipients(process.env[`${key}_CC`]);
-
-  if (TEST_RECIPIENT) {
+  // TEST_RECIPIENT (.env, debug only) redirects every mail to one address
+  const testRecipient = String(process.env.TEST_RECIPIENT || "").trim();
+  if (testRecipient) {
     return {
-      to: [TEST_RECIPIENT],
+      to: [testRecipient],
       cc: []
     };
   }
 
-  return { to, cc };
+  const group = RECIPIENT_SOURCES[key](getSettings());
+  return { to: [...group.to], cc: [...group.cc] };
 }
 
 function getLicenseRequestRecipients() {

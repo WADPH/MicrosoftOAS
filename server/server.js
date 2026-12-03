@@ -28,6 +28,11 @@ const {
   toggleAssetStatus
 } = require("./services/assetStatusStore");
 
+const { initSettings } = require("./services/settingsService");
+
+// Creates server/db/settings.json from the old .env keys on first start; fails fast if it is unreadable
+initSettings();
+
 const app = express();
 const port = Number(process.env.PORT || 3000);
 

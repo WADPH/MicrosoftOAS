@@ -1,5 +1,6 @@
 const msal = require("@azure/msal-node");
 const { getTenantConfig } = require("./tenantConfig");
+const { getSettings } = require("./settingsService");
 
 function getMsalClient() {
   const tenant = getTenantConfig();
@@ -66,20 +67,12 @@ function parseUserFromToken(tokenResponse) {
   };
 }
 
-function parseAllowedEmailList(source) {
-  return String(source || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-}
-
-function resolveUserAccess(user) {
-  const adminSource = process.env.ALLOWED_EMAILS || process.env.ALLOWED_EMAIL || "";
-  const spectatorSource = process.env.ALLOWED_SPECTATORS || "";
-  const hrSource = process.env.ALLOWED_HR || "";
-  const allowedAdmins = parseAllowedEmailList(adminSource);
-  const allowedSpectators = parseAllowedEmailList(spectatorSource);
-  const allowedHr = parseAllowedEmailList(hrSource);
+// Access lists live in server/db/settings.json (access.admins / spectators / hr)
+function resolveUserAccess(user, { quiet = false } = {}) {
+  const { access } = getSettings();
+  const allowedAdmins = access.admins;
+  const allowedSpectators = access.spectators;
+  const allowedHr = access.hr;
   const userEmail = String(user.email || "").toLowerCase();
 
   if (allowedAdmins.includes(userEmail)) {
@@ -94,8 +87,10 @@ function resolveUserAccess(user) {
     return { allowed: true, role: "hr" };
   }
 
-  if (allowedAdmins.length === 0 && allowedSpectators.length === 0 && allowedHr.length === 0) {
-    console.warn("[auth] ALLOWED_EMAILS/ALLOWED_SPECTATORS/ALLOWED_HR not configured, denying all access");
+  if (quiet) {
+    // per-request re-check: the caller logs the revocation itself
+  } else if (allowedAdmins.length === 0 && allowedSpectators.length === 0 && allowedHr.length === 0) {
+    console.warn("[auth] access.admins/spectators/hr are empty in settings.json, denying all access");
   } else {
     console.warn(`[auth] User ${userEmail} not in whitelist`);
   }

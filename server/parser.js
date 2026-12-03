@@ -1,5 +1,6 @@
 const normalizeText = (value) => String(value || "").trim();
 const { getDefaultTenantKey, normalizeTenantKey } = require("./services/tenantConfig");
+const { getSettings } = require("./services/settingsService");
 
 function cleanInlineField(value) {
   return normalizeText(value)
@@ -192,43 +193,24 @@ function tokenizeAlphaNum(value) {
     .filter(Boolean);
 }
 
-function parseEnvList(value) {
-  return String(value || "")
-    .split(",")
-    .map((item) => item.trim().toLowerCase())
-    .filter(Boolean);
-}
-
 function normalizeCompanyCodeValue(value) {
   return String(value || "")
     .trim()
     .toUpperCase();
 }
 
-function loadCompanyMatcherKeys() {
-  return String(process.env.COMPANY_MATCHER_KEYS || "")
-    .split(",")
-    .map((item) => item.trim().toUpperCase())
-    .filter(Boolean);
-}
-
+// Companies are configured in Settings (server/db/settings.json -> companies)
 function buildCompanyMatchers() {
   const defaultTenant = getDefaultTenantKey();
-  const keys = loadCompanyMatcherKeys();
-  if (keys.length === 0) {
-    return [];
-  }
 
-  return keys
-    .map((key) => ({
-      key,
-      patterns: parseEnvList(process.env[`COMPANY_MATCHER_${key}_PATTERNS`]),
-      domain: String(process.env[`COMPANY_MATCHER_${key}_DOMAIN`] || "").trim(),
-      code: normalizeCompanyCodeValue(process.env[`COMPANY_MATCHER_${key}_CODE`]),
-      tenant: normalizeTenantKey(process.env[`COMPANY_MATCHER_${key}_TENANT`] || defaultTenant),      groups: String(process.env[`COMPANY_MATCHER_${key}_GROUPS`] || "")
-        .split(",")
-        .map((item) => String(item || "").trim())
-        .filter(Boolean)
+  return getSettings().companies
+    .map((company) => ({
+      key: company.key,
+      patterns: company.patterns.map((pattern) => String(pattern || "").trim().toLowerCase()).filter(Boolean),
+      domain: String(company.domain || "").trim(),
+      code: normalizeCompanyCodeValue(company.code),
+      tenant: normalizeTenantKey(company.tenant || defaultTenant),
+      groups: [...company.groups]
     }))
     .filter((matcher) => matcher.patterns.length > 0 || matcher.domain);
 }

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "updatedAt": "",
+  "updatedBy": "",
+  "access": {
+    "admins": ["admin@company1.az"],
+    "spectators": [],
+    "hr": []
+  },
+  "mail": {
+    "licenseRequest": { "to": ["procurement@company1.az"], "cc": [] },
+    "assetsRequest": { "to": ["assets@company1.az"], "cc": [] }
+  },
+  "reminders": {
+    "notify": { "to": ["it@company1.az"], "cc": [] },
+    "onboardingDefaultDays": [3, 1]
+  },
+  "integrations": {
+    "snipeit": { "enabled": false, "laptopPrefix": "PC-", "monitorPrefix": "MN-" },
+    "zammad": { "enabled": false, "defaultCustomer": "" },
+    "teams": { "enabled": false },
+    "pto": { "enabled": false }
+  },
+  "companies": [
+    {
+      "key": "COMPANY1",
+      "patterns": ["company1", "company1llc"],
+      "domain": "company1.az",
+      "code": "C1",
+      "tenant": "EIGROUP",
+      "groups": []
+    }
+  ]
+}

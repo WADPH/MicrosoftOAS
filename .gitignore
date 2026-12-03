@@ -6,3 +6,9 @@ objectid_pending.json
 asset_statuses.json
 package-lock.json
 .claude/
+# Runtime settings (edited from the Settings UI; per-deployment, may contain internal emails/group IDs)
+server/db/settings.json
+server/db/settings.json.bak
+server/db/settings-audit.log
+server/db/teamsDefaults.json
+server/db/*.tmp

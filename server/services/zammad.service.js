@@ -1,6 +1,7 @@
 const { graphRequest, getUserByEmail, findUserByDisplayName } = require("./graph");
 const { extractMessageText, flattenPayloadStrings } = require("../parser");
 const { getTenantKeysFromEnv } = require("./tenantConfig");
+const { getSettings } = require("./settingsService");
 
 function normalizeString(value) {
   return String(value || "").trim();
@@ -348,7 +349,7 @@ async function resolveOwnerGroup(ownerUser = {}) {
 }
 
 async function createManualOnboardingTicket(task = {}, ownerId) {
-  if (!process.env.ZAMMAD_ENABLED || process.env.ZAMMAD_ENABLED.toLowerCase() !== "true") {
+  if (!getSettings().integrations.zammad.enabled) {
     throw new Error("Zammad integration is disabled");
   }
 
@@ -357,9 +358,9 @@ async function createManualOnboardingTicket(task = {}, ownerId) {
     throw new Error("ownerId must be a valid number");
   }
 
-  const defaultCustomerEmail = normalizeString(process.env.ZAMMAD_DEFAULT_CUSTOMER || "");
+  const defaultCustomerEmail = normalizeString(getSettings().integrations.zammad.defaultCustomer);
   if (!defaultCustomerEmail) {
-    throw new Error("ZAMMAD_DEFAULT_CUSTOMER is not configured");
+    throw new Error("Zammad default customer is not configured in Settings");
   }
 
   console.log(`[Zammad] Manual onboarding ticket requested for task=${task.id || "n/a"} owner=${normalizedOwnerId}`);
@@ -443,7 +444,7 @@ async function createManualOnboardingTicket(task = {}, ownerId) {
 }
 
 async function createOnboardingTicket(task, options = {}) {
-  if (!process.env.ZAMMAD_ENABLED || process.env.ZAMMAD_ENABLED.toLowerCase() !== "true") {
+  if (!getSettings().integrations.zammad.enabled) {
     console.log(`[Zammad] Integration disabled`);
     return;
   }
@@ -462,9 +463,9 @@ async function createOnboardingTicket(task, options = {}) {
     }
 
     if (!customer) {
-      const defaultCustomer = String(process.env.ZAMMAD_DEFAULT_CUSTOMER || "").trim();
+      const defaultCustomer = String(getSettings().integrations.zammad.defaultCustomer || "").trim();
       if (!defaultCustomer) {
-        throw new Error("ZAMMAD_DEFAULT_CUSTOMER must be configured when the Teams sender cannot be resolved");
+        throw new Error("Zammad default customer must be set in Settings when the Teams sender cannot be resolved");
       }
       console.log(`[Zammad] Using default customer: ${defaultCustomer}`);
       customer = await findUserByEmail(defaultCustomer);
@@ -498,7 +499,7 @@ async function createOnboardingTicket(task, options = {}) {
 }
 
 async function createOffboardingTicket(task, options = {}) {
-  if (!process.env.ZAMMAD_ENABLED || process.env.ZAMMAD_ENABLED.toLowerCase() !== "true") {
+  if (!getSettings().integrations.zammad.enabled) {
     console.log(`[Zammad] Integration disabled`);
     return;
   }
@@ -517,9 +518,9 @@ async function createOffboardingTicket(task, options = {}) {
     }
 
     if (!customer) {
-      const defaultCustomer = String(process.env.ZAMMAD_DEFAULT_CUSTOMER || "").trim();
+      const defaultCustomer = String(getSettings().integrations.zammad.defaultCustomer || "").trim();
       if (!defaultCustomer) {
-        throw new Error("ZAMMAD_DEFAULT_CUSTOMER must be configured when the Teams sender cannot be resolved");
+        throw new Error("Zammad default customer must be set in Settings when the Teams sender cannot be resolved");
       }
       console.log(`[Zammad] Using default customer: ${defaultCustomer}`);
       customer = await findUserByEmail(defaultCustomer);

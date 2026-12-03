@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { findCompanyMatcherByHints } = require("../parser");
+const { getSettings } = require("./settingsService");
 
 const DB_PATH = path.join(__dirname, "..", "db", "tasks.json");
 const NOT_SPECIFIED = "not specified";
@@ -19,19 +20,10 @@ function normalizeStatus(value, taskType) {
   return ONBOARDING_STATUSES.has(normalized) ? normalized : "pending";
 }
 
-function parseRecipients(rawValue) {
-  if (!rawValue) return [];
-  return String(rawValue)
-    .split(",")
-    .map((x) => x.trim())
-    .filter(Boolean);
-}
-
-function getDefaultRecipients(prefix) {
-  return {
-    to: parseRecipients(process.env[`${prefix}_TO`]),
-    cc: parseRecipients(process.env[`${prefix}_CC`])
-  };
+// Default To/CC for a task's request mails, from Settings (mail.licenseRequest / mail.assetsRequest)
+function getDefaultRecipients(group) {
+  const recipients = getSettings().mail[group];
+  return { to: [...recipients.to], cc: [...recipients.cc] };
 }
 
 function normalizeString(value, fallback = NOT_SPECIFIED) {
@@ -90,12 +82,12 @@ function buildDefaultMails(taskLike) {
 
   return {
     licenseMail: {
-      ...getDefaultRecipients("LICENSE_REQUEST"),
+      ...getDefaultRecipients("licenseRequest"),
       subject: "License request for new employee",
       body: `Hello,\nWe need 1 Microsoft Business Premium license with monthly payment on ${company} balance.`
     },
     assetsMail: {
-      ...getDefaultRecipients("ASSETS_REQUEST"),
+      ...getDefaultRecipients("assetsRequest"),
       subject: `Assets request: ${fullName}`,
       body: `Hello,\nWe need ${assetSentence} for our new employee ${fullName}. From ${company} balance.`
     }

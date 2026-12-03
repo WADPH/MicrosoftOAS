@@ -3,3 +3,8 @@ node_modules
 .env
 Dockerfile
 docker-compose.yml
+# Runtime data comes from the mounted server/db volume, never from the image
+server/db/*.json
+server/db/*.log
+server/db/*.bak
+!server/db/settings.example.json

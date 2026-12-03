@@ -1,4 +1,5 @@
 const { getTenantConfig, getDefaultTenantKey, normalizeTenantKey } = require("./tenantConfig");
+const { getSettings } = require("./settingsService");
 
 
 const POSITIONS_CACHE_MS = 10 * 60 * 1000;
@@ -6,8 +7,9 @@ const POSITIONS_CACHE_MS = 10 * 60 * 1000;
 let tokenCache = null;
 let positionsCache = null;
 
+// Enabled flag from Settings; PTO_API_URL / PTO_API_SCOPE / PTO_TENANT stay in .env
 function isEnabled() {
-  return String(process.env.PTO_ENABLED || "").trim().toLowerCase() === "true";
+  return getSettings().integrations.pto.enabled;
 }
 
 // Tenant PTO signs people in with: its app credentials call the PTO API, and Object IDs are looked up there.

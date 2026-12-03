@@ -800,7 +800,7 @@
         <div class="modalHeader">
           <div>
             <h3 id="settingsModalTitle">Settings</h3>
-            <p class="metaSmall">Editable application configuration</p>
+            <p id="settingsMeta" class="metaSmall">Stored in <code>server/db/settings.json</code></p>
           </div>
           <button id="settingsModalClose" class="modalClose" type="button" aria-label="Close">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -809,37 +809,35 @@
 
         <div class="settingsSection">
           <h3>Environment</h3>
-          <p class="metaSmall">For security reasons these values can only be set in <code>.env</code>.</p>
+          <p class="metaSmall">Secrets and deployment parameters. Read-only here: set them in <code>.env</code> and restart the app.</p>
           <ul class="settingsList">
-            <li><code>PORT</code><span>Server port</span></li>
-            <li><code>TEAMS_OUTGOING_WEBHOOK_SECRET</code><span>Secret provided by the Teams webhook</span></li>
-            <li><code>TENANT_ID</code><span>Entra ID application</span></li>
-            <li><code>CLIENT_ID</code><span>Entra ID application</span></li>
-            <li><code>CLIENT_SECRET</code><span>Entra ID application</span></li>
-            <li><code>DEFAULT_USAGE_LOCATION</code><span>For example 'EN'</span></li>
-            <li><code>SNIPEIT_URL</code><span>Base URL of your Snipe-IT instance</span></li>
-            <li><code>SNIPEIT_API_KEY</code><span>API key from Snipe-IT</span></li>
-            <li><code>ZAMMAD_URL</code><span>Base URL of your Zammad instance</span></li>
-            <li><code>ZAMMAD_API_TOKEN</code><span>API token from Zammad</span></li>
-            <li><code>TEAMS_NOTIFICATIONS_WEBHOOK_URL</code><span>Power Automate flow trigger URL</span></li>
+            <li><code>PORT</code>, <code>SESSION_SECRET</code><span>Server</span></li>
+            <li><code>TENANTS</code>, <code>&lt;TENANT&gt;_TENANT_ID / _CLIENT_ID / _CLIENT_SECRET</code><span>Entra ID applications: <strong id="envTenants">-</strong></span></li>
+            <li><code>REDIRECT_URI</code><span>SSO callback URL: <strong id="envRedirectUri">-</strong></span></li>
+            <li><code>MAIL_SENDER_UPN</code><span>Mailbox that sends mail: <strong id="envMailSender">-</strong></span></li>
+            <li><code>DEFAULT_USAGE_LOCATION</code>, <code>USER_TEMP_PASS</code><span>New user defaults</span></li>
+            <li><code>SNIPEIT_URL</code>, <code>SNIPEIT_API_KEY</code>, <code>ZAMMAD_URL</code>, <code>ZAMMAD_API_TOKEN</code>, <code>TEAMS_NOTIFICATIONS_WEBHOOK_URL</code>, <code>PTO_API_*</code><span>Integration endpoints and keys</span></li>
+            <li><code>TEAMS_OUTGOING_WEBHOOK_SECRET</code>, <code>API_CLIENTS</code>, <code>API_CLIENT_*_KEY</code><span>Inbound webhook / API secrets</span></li>
           </ul>
+          <p id="envTestRecipientWarning" class="metaSmall hidden"><strong>TEST_RECIPIENT is set:</strong> every email goes to the test address instead of the recipients below.</p>
         </div>
 
         <div class="settingsSection">
-          <h3>SSO</h3>
+          <h3>Access</h3>
+          <p class="metaSmall">Comma-separated emails. Changes apply immediately, also to users who are already signed in. You cannot remove yourself from admins.</p>
           <div class="grid2">
             <div class="field">
-              <label for="settingRedirectUri" title="REDIRECT_URI">SSO callback URL <span class="labelHint">Entra ID app</span></label>
-              <input id="settingRedirectUri" type="url" title="REDIRECT_URI" placeholder="https://your-domain/auth/callback" />
+              <label for="settingAdmins">Admins <span class="labelHint">full access</span></label>
+              <input id="settingAdmins" type="text" placeholder="admin@example.com" />
             </div>
             <div class="field">
-              <label for="settingAllowedEmail" title="ALLOWED_EMAILS">Allowed email(s)</label>
-              <input id="settingAllowedEmail" type="text" title="ALLOWED_EMAILS" placeholder="user@example.com,admin@example.com" />
+              <label for="settingSpectators">Spectators <span class="labelHint">read-only progress page</span></label>
+              <input id="settingSpectators" type="text" placeholder="viewer@example.com" />
             </div>
-          </div>
-          <div class="settingsRestricted">
-            <div class="restrictedTitle" title="SESSION_SECRET">Session secret</div>
-            <p class="metaSmall">Must be set manually in <code>.env</code>.</p>
+            <div class="field">
+              <label for="settingHr">HR <span class="labelHint">HR page</span></label>
+              <input id="settingHr" type="text" placeholder="hr@example.com" />
+            </div>
           </div>
         </div>
 
@@ -849,12 +847,12 @@
             <h4>License</h4>
             <div class="grid2">
               <div class="field">
-                <label for="settingLicenseTo" title="LICENSE_REQUEST_TO">Request to</label>
-                <input id="settingLicenseTo" type="text" title="LICENSE_REQUEST_TO" placeholder="one@example.com,two@example.com" />
+                <label for="settingLicenseTo">Request to</label>
+                <input id="settingLicenseTo" type="text" placeholder="one@example.com,two@example.com" />
               </div>
               <div class="field">
-                <label for="settingLicenseCc" title="LICENSE_REQUEST_CC">Request CC</label>
-                <input id="settingLicenseCc" type="text" title="LICENSE_REQUEST_CC" placeholder="cc@example.com" />
+                <label for="settingLicenseCc">Request CC</label>
+                <input id="settingLicenseCc" type="text" placeholder="cc@example.com" />
               </div>
             </div>
           </div>
@@ -862,12 +860,12 @@
             <h4>Assets</h4>
             <div class="grid2">
               <div class="field">
-                <label for="settingAssetsTo" title="ASSETS_REQUEST_TO">Request to</label>
-                <input id="settingAssetsTo" type="text" title="ASSETS_REQUEST_TO" placeholder="assets@example.com" />
+                <label for="settingAssetsTo">Request to</label>
+                <input id="settingAssetsTo" type="text" placeholder="assets@example.com" />
               </div>
               <div class="field">
-                <label for="settingAssetsCc" title="ASSETS_REQUEST_CC">Request CC</label>
-                <input id="settingAssetsCc" type="text" title="ASSETS_REQUEST_CC" placeholder="cc@example.com" />
+                <label for="settingAssetsCc">Request CC</label>
+                <input id="settingAssetsCc" type="text" placeholder="cc@example.com" />
               </div>
             </div>
           </div>
@@ -884,18 +882,18 @@
               </label>
             </div>
             <div class="field">
-              <label for="settingZammadDefaultCustomer" title="ZAMMAD_DEFAULT_CUSTOMER">Default customer</label>
-              <input id="settingZammadDefaultCustomer" type="email" title="ZAMMAD_DEFAULT_CUSTOMER" placeholder="support@example.com" />
+              <label for="settingZammadDefaultCustomer">Default customer</label>
+              <input id="settingZammadDefaultCustomer" type="email" placeholder="support@example.com" />
             </div>
           </div>
           <div class="restrictedGrid">
             <div class="settingsRestricted">
               <div class="restrictedTitle" title="ZAMMAD_URL">Zammad URL</div>
-              <p class="metaSmall">Configured in <code>.env</code></p>
+              <p class="metaSmall" data-env-status="zammadConfigured">Configured in <code>.env</code></p>
             </div>
             <div class="settingsRestricted">
               <div class="restrictedTitle" title="ZAMMAD_API_TOKEN">Zammad API token</div>
-              <p class="metaSmall">Configured in <code>.env</code></p>
+              <p class="metaSmall" data-env-status="zammadConfigured">Configured in <code>.env</code></p>
             </div>
           </div>
         </div>
@@ -911,22 +909,22 @@
           </div>
           <div id="snipeitSettingsBody" class="grid2 hidden">
             <div class="field">
-              <label for="settingSnipeitLaptopPrefix" title="SNIPEIT_LAPTOP_PREFIX">Laptop prefix</label>
-              <input id="settingSnipeitLaptopPrefix" type="text" title="SNIPEIT_LAPTOP_PREFIX" placeholder="PC-" />
+              <label for="settingSnipeitLaptopPrefix">Laptop prefix</label>
+              <input id="settingSnipeitLaptopPrefix" type="text" placeholder="PC-" />
             </div>
             <div class="field">
-              <label for="settingSnipeitMonitorPrefix" title="SNIPEIT_MONITOR_PREFIX">Monitor prefix</label>
-              <input id="settingSnipeitMonitorPrefix" type="text" title="SNIPEIT_MONITOR_PREFIX" placeholder="MN-" />
+              <label for="settingSnipeitMonitorPrefix">Monitor prefix</label>
+              <input id="settingSnipeitMonitorPrefix" type="text" placeholder="MN-" />
             </div>
           </div>
           <div class="restrictedGrid">
             <div class="settingsRestricted">
               <div class="restrictedTitle" title="SNIPEIT_URL">Snipe-IT URL</div>
-              <p class="metaSmall">Configured in <code>.env</code></p>
+              <p class="metaSmall" data-env-status="snipeitConfigured">Configured in <code>.env</code></p>
             </div>
             <div class="settingsRestricted">
               <div class="restrictedTitle" title="SNIPEIT_API_KEY">Snipe-IT API key</div>
-              <p class="metaSmall">Configured in <code>.env</code></p>
+              <p class="metaSmall" data-env-status="snipeitConfigured">Configured in <code>.env</code></p>
             </div>
           </div>
           <div id="snipeitSettingsDisabled" class="companyMatcherEmpty">
@@ -946,7 +944,23 @@
           </div>
           <div class="settingsRestricted">
             <div class="restrictedTitle" title="TEAMS_NOTIFICATIONS_WEBHOOK_URL">Teams webhook URL</div>
-            <p class="metaSmall">Configured in <code>.env</code></p>
+            <p class="metaSmall" data-env-status="teamsWebhookConfigured">Configured in <code>.env</code></p>
+          </div>
+        </div>
+
+        <div class="settingsSection">
+          <h3>PTO</h3>
+          <p class="metaSmall">Collect residency / contract fields on onboarding and look up the user's Object ID for PTO.</p>
+          <div class="field fieldSwitch">
+            <label class="switch">
+              <input id="settingPtoEnabled" type="checkbox" />
+              <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
+              <span class="switchText">Enable PTO integration</span>
+            </label>
+          </div>
+          <div class="settingsRestricted">
+            <div class="restrictedTitle">PTO API (<code>PTO_API_URL</code>, <code>PTO_API_SCOPE</code>, <code>PTO_TENANT</code>)</div>
+            <p class="metaSmall" data-env-status="ptoConfigured">Configured in <code>.env</code></p>
           </div>
         </div>
 
@@ -955,12 +969,12 @@
           <p class="metaSmall">Email reminders based on an onboarding task's target date. Defaults are pre-filled (and editable) in the reminders window. Not available for offboarding tasks.</p>
           <div class="grid2">
             <div class="field">
-              <label for="settingReminderNotificationTo" title="REMINDER_NOTIFICATION_TO">Notification email(s)</label>
-              <input id="settingReminderNotificationTo" type="text" title="REMINDER_NOTIFICATION_TO" placeholder="one@example.com,two@example.com" />
+              <label for="settingReminderNotificationTo">Notification email(s)</label>
+              <input id="settingReminderNotificationTo" type="text" placeholder="one@example.com,two@example.com" />
             </div>
             <div class="field">
-              <label for="settingOnboardingDefaultReminderDays" title="ONBOARDING_DEFAULT_REMINDER_DAYS">Default days before</label>
-              <input id="settingOnboardingDefaultReminderDays" type="text" title="ONBOARDING_DEFAULT_REMINDER_DAYS" placeholder="3,1" />
+              <label for="settingOnboardingDefaultReminderDays">Default days before</label>
+              <input id="settingOnboardingDefaultReminderDays" type="text" placeholder="3,1" />
             </div>
           </div>
         </div>
@@ -996,7 +1010,7 @@
               Add company
             </button>
           </div>
-          <p class="metaSmall">Dynamic mapping from <code>COMPANY_MATCHER_KEYS</code> to patterns, domain and code.</p>
+          <p class="metaSmall">Maps the company name from a request (patterns) to its email domain, balance code, tenant and default Entra groups.</p>
           <div id="companyMatcherList" class="companyMatcherList"></div>
         </div>
 

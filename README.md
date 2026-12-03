@@ -13,7 +13,9 @@ A self-hosted automation platform for managing employee onboarding and offboardi
 - [Installation](#installation)
 - [Configuration](#configuration)
   - [Microsoft Graph API Setup](#microsoft-graph-api-setup)
+  - [Configuration Model](#configuration-model)
   - [Environment Variables](#environment-variables)
+  - [Access Roles](#access-roles)
   - [Multi-Tenant Setup](#multi-tenant-setup)
   - [Company Matcher Configuration](#company-matcher-configuration)
 - [Running the Application](#running-the-application)
@@ -49,7 +51,7 @@ A self-hosted automation platform for managing employee onboarding and offboardi
 - **Progress Dashboard**: HR-friendly read-only onboarding progress page (`/progress`)
 - **HR Self-Service Page**: Restricted `/hr` page where HR staff can submit simplified onboarding/offboarding requests without seeing the full admin dashboard
 - **Teams Notifications** *(optional)*: Post an @mention notification to a Teams channel via Power Automate whenever an HR-page task is created
-- **Settings Management**: Configure system settings and email recipients
+- **Settings Management**: Edit access lists, email recipients, integration switches, reminders and the company matcher from the dashboard (stored in `server/db/settings.json`, separate from the secrets in `.env`)
 
 ---
 
@@ -147,9 +149,29 @@ Your app registration must have the following **Microsoft Graph** application pe
 
 ---
 
+### Configuration Model
+
+Configuration is split into two places. Every key lives in exactly one of them:
+
+| Where | What | Who writes it | When changes apply |
+|---|---|---|---|
+| `.env` | Secrets and deployment parameters: session secret, tenant credentials, `REDIRECT_URI`, mail sender, integration URLs/API keys, webhook/API secrets | You, by hand. The app **never** writes it (mounted read-only in Docker) | After a restart |
+| `server/db/settings.json` | Business settings: access lists (admins / spectators / HR), mail recipients, integration on/off switches, Snipe-IT prefixes, Zammad default customer, reminder defaults, company matcher | The **Settings** window in the admin dashboard (or you, by hand) | Immediately, no restart |
+
+Rule of thumb: an integration's URL and key are secrets → `.env`; whether the integration is switched on is a business setting → `settings.json`.
+
+**`settings.json` details**
+- Not committed to git (`.gitignore`): it is per-deployment runtime data and contains internal emails and group IDs. `server/db/settings.example.json` shows the format.
+- Saved atomically (temp file + rename). The previous version is kept as `settings.json.bak`, and every save is appended to `settings-audit.log` (who, when, which fields changed).
+- Saves use optimistic locking: if someone else saved since you opened Settings, your save is rejected with "Settings were changed since you opened them" — reload and apply your change again.
+- You can edit the file by hand while the app is running; it is re-read when it changes. If a manual edit makes it invalid JSON, the app keeps using the last good version and logs an error.
+- Validation on save: at least one admin, you cannot remove yourself from admins, valid emails, unique company keys, tenants must exist in `TENANTS`, and an integration can only be switched **on** when its URL/key are set in `.env`.
+
+**First start / migration from the old layout.** If `settings.json` does not exist, the app creates it on startup and imports the old `.env` keys that are present (`ALLOWED_EMAILS`, `ALLOWED_SPECTATORS`, `ALLOWED_HR`, `LICENSE_REQUEST_TO/CC`, `ASSETS_REQUEST_TO/CC`, `REMINDER_NOTIFICATION_TO`, `ONBOARDING_DEFAULT_REMINDER_DAYS`, `SNIPEIT_ENABLED`, `SNIPEIT_LAPTOP_PREFIX`, `SNIPEIT_MONITOR_PREFIX`, `ZAMMAD_ENABLED`, `ZAMMAD_DEFAULT_CUSTOMER`, `TEAMS_NOTIFICATIONS_ENABLED`, `PTO_ENABLED`, `COMPANY_MATCHER_*`). After that these keys are ignored, and every startup logs a warning listing the ones still in `.env` so you can delete them. On a brand-new install, either put `ALLOWED_EMAILS=you@company.com` into `.env` before the first start, or create `server/db/settings.json` from the example with your email in `access.admins`.
+
 ### Environment Variables
 
-Create a `.env` file in the project root with the following configuration:
+Create a `.env` file in the project root (start from `.env.example`):
 
 ```env
 # Application Settings
@@ -162,10 +184,7 @@ SESSION_SECRET=your-very-secure-random-string-here
 # Teams Webhook
 TEAMS_OUTGOING_WEBHOOK_SECRET=your-teams-webhook-secret
 
-# SSO Configuration
-ALLOWED_EMAILS=user1@company.com,user2@company.com,admin@company.com
-ALLOWED_SPECTATORS=spectator1@company.com,spectator2@company.com
-ALLOWED_HR=hr1@company.com,hr2@company.com
+# SSO
 REDIRECT_URI=https://your-app-domain.com/auth/callback
 
 # Multi-Tenant Setup
@@ -184,38 +203,39 @@ COMPANY2_CLIENT_SECRET=your-client-secret-here
 # Default License Usage Location (e.g., US, AZ, GB)
 DEFAULT_USAGE_LOCATION=US
 
-# Email Configuration
+# Email sender (recipients are set in Settings)
 MAIL_SENDER_UPN=noreply@company.com
-LICENSE_REQUEST_TO=licenses@company.com
-LICENSE_REQUEST_CC=admin@company.com
-ASSETS_REQUEST_TO=it@company.com
-ASSETS_REQUEST_CC=admin@company.com
 
-# Snipe-IT Integration (Asset Management)
-SNIPEIT_ENABLED=true
+# Snipe-IT (switch on/off and asset prefixes in Settings)
 SNIPEIT_URL=https://inventory.company.com
 SNIPEIT_API_KEY=your-snipeit-api-key-here
-SNIPEIT_LAPTOP_PREFIX=PC-
-SNIPEIT_MONITOR_PREFIX=MN-
 
-# Zammad Integration (Ticketing System)
-ZAMMAD_ENABLED=true
+# Zammad (switch on/off and default customer in Settings)
 ZAMMAD_URL=https://zammad.company.com
 ZAMMAD_API_TOKEN=your-zammad-api-token-here
-ZAMMAD_DEFAULT_CUSTOMER=support@company.com
 
 # Teams Notifications (Optional - see "Teams Notifications" section below)
-TEAMS_NOTIFICATIONS_ENABLED=false
 TEAMS_NOTIFICATIONS_WEBHOOK_URL=  # Power Automate flow trigger URL
+
+# PTO (switch on/off in Settings)
+PTO_API_URL=https://pto.example.com
+PTO_API_SCOPE=api://<pto-app-id>/.default
+PTO_TENANT=COMPANY1
 
 # Debugging (set to false in production)
 WEBHOOK_DEBUG=false
 TEST_RECIPIENT=  # Optional: redirect all emails to this address for testing
 ```
 
-`ALLOWED_EMAILS` (`admin` role) users have full access to the main dashboard (`/`) and can also open `/progress`.
-`ALLOWED_SPECTATORS` (`spectator` role) users are redirected to `/progress` after login and can access only the read-only progress dashboard.
-`ALLOWED_HR` (`hr` role) users are redirected to `/hr` after login and can access only the HR self-service page and `/progress` — no access to `/tasks`, `/offboarding`, `/settings`, or `/snipeit`.
+### Access Roles
+
+Access lists are edited in **Settings → Access** (stored in `settings.json` → `access`):
+
+- **Admins** (`admin` role): full access to the main dashboard (`/`), `/progress` and `/hr`.
+- **Spectators** (`spectator` role): redirected to `/progress` after login; read-only progress dashboard only.
+- **HR** (`hr` role): redirected to `/hr` after login; HR self-service page and `/progress` only — no access to `/tasks`, `/offboarding`, `/settings`, or `/snipeit`.
+
+The role is re-checked on every request, so removing someone or changing their role takes effect immediately, even for an open session. If you ever lock yourself out, add your email to `access.admins` in `server/db/settings.json` by hand — no restart needed.
 
 ---
 
@@ -245,39 +265,36 @@ Each tenant key in `TENANTS` must have corresponding `{KEY}_TENANT_ID`, `{KEY}_C
 
 ### Company Matcher Configuration
 
-Map incoming requests to specific Azure AD tenants and configure company-specific settings:
+Maps incoming requests to a company, its email domain and its Azure AD tenant. Companies are managed in **Settings → Company matcher** and stored in `settings.json` → `companies`:
 
-```env
-COMPANY_MATCHER_KEYS=COMPANY1,COMPANY3,COMPANY2
-
-# COMPANY1 Configuration
-COMPANY_MATCHER_COMPANY1_PATTERNS=COMPANY1,COMPANY1 llc,ei-group
-COMPANY_MATCHER_COMPANY1_DOMAIN=COMPANY1.az
-COMPANY_MATCHER_COMPANY1_CODE=EIG
-COMPANY_MATCHER_COMPANY1_TENANT=COMPANY1
-COMPANY_MATCHER_COMPANY1_GROUPS=
-
-# COMPANY3 Configuration
-COMPANY_MATCHER_COMPANY3_PATTERNS=COMPANY3,COMPANY3 llc
-COMPANY_MATCHER_COMPANY3_DOMAIN=COMPANY3.az
-COMPANY_MATCHER_COMPANY3_CODE=NEO
-COMPANY_MATCHER_COMPANY3_TENANT=COMPANY1
-COMPANY_MATCHER_COMPANY3_GROUPS=group-id-1,group-id-2
-
-# COMPANY2 Configuration
-COMPANY_MATCHER_COMPANY2_PATTERNS=COMPANY2,COMPANY2 corp
-COMPANY_MATCHER_COMPANY2_DOMAIN=COMPANY2.az
-COMPANY_MATCHER_COMPANY2_CODE=WAV
-COMPANY_MATCHER_COMPANY2_TENANT=COMPANY2
-COMPANY_MATCHER_COMPANY2_GROUPS=
+```json
+"companies": [
+  {
+    "key": "COMPANY1",
+    "patterns": ["company1", "company1 llc", "ei-group"],
+    "domain": "company1.az",
+    "code": "EIG",
+    "tenant": "COMPANY1",
+    "groups": []
+  },
+  {
+    "key": "COMPANY3",
+    "patterns": ["company3", "company3 llc"],
+    "domain": "company3.az",
+    "code": "NEO",
+    "tenant": "COMPANY1",
+    "groups": ["<group-object-id-1>", "<group-object-id-2>"]
+  }
+]
 ```
 
-**Configuration Fields:**
-- `PATTERNS`: Comma-separated patterns to identify the company (matched against email/company name)
-- `DOMAIN`: Primary email domain for the company
-- `CODE`: Short company code
-- `TENANT`: Which tenant credentials to use (must be in `TENANTS` list)
-- `GROUPS`: Comma-separated Azure AD group IDs to automatically assign users (optional)
+**Fields:**
+- `key`: Unique identifier (letters, digits, `_`)
+- `patterns`: Patterns that identify the company (matched against the company name / email)
+- `domain`: Primary email domain for the company
+- `code`: Short company code (license balance source)
+- `tenant`: Which tenant credentials to use (must be listed in `TENANTS` in `.env`)
+- `groups`: Azure AD group IDs that new users are added to by default (optional)
 
 ---
 
@@ -317,7 +334,9 @@ This will:
 - Build the Docker image
 - Start the container
 - Map port 3000
-- Mount the `.env` file and database directory
+- Mount `.env` **read-only** (the app never writes it) and the `server/db/` directory read-write (tasks, `settings.json`, its backup and audit log)
+
+`server/db/` is mounted as a whole directory on purpose: `settings.json` is replaced atomically via rename, which does not work on a single-file bind mount.
 
 ### View Logs
 
@@ -382,9 +401,11 @@ POST /tasks/:id/approve      # Approve task
 ### Settings Management
 
 ```http
-GET /settings                # Get system settings
-PATCH /settings              # Update system settings
+GET /settings                # { revision, updatedAt, updatedBy, settings, environment }
+PATCH /settings              # Body: { revision, settings: { <section>: {...} } }
 ```
+
+`settings` has the sections `access`, `mail`, `reminders`, `integrations`, `companies` (see `server/db/settings.example.json`). Sections not sent are left unchanged. `revision` must be the value from the last GET, otherwise the response is `409`. `environment` is read-only: tenants, `REDIRECT_URI`, mail sender and whether each integration's URL/key is set in `.env` (secret values are never returned).
 
 ### Authentication
 
@@ -428,9 +449,8 @@ Automatically assign IT assets (laptops, monitors, etc.) to new employees.
 - Asset tracking and status management
 
 **Setup:**
-1. Set `SNIPEIT_ENABLED=true` in `.env`
-2. Configure Snipe-IT URL and API key
-3. Define asset prefixes (`SNIPEIT_LAPTOP_PREFIX`, `SNIPEIT_MONITOR_PREFIX`)
+1. Set `SNIPEIT_URL` and `SNIPEIT_API_KEY` in `.env` and restart
+2. In **Settings → Snipe-IT**, switch it on and set the laptop/monitor asset-tag prefixes
 
 ### Zammad Ticketing System
 
@@ -442,9 +462,8 @@ Automatically create a support ticket for every onboarding or offboarding reques
 - Integrates with existing ticketing workflow
 
 **Setup:**
-1. Set `ZAMMAD_ENABLED=true` in `.env`
-2. Configure Zammad URL and API token
-3. Set default customer/group for tickets
+1. Set `ZAMMAD_URL` and `ZAMMAD_API_TOKEN` in `.env` and restart
+2. In **Settings → Zammad**, switch it on and set the default customer (used when the requester cannot be resolved)
 
 ---
 
@@ -452,7 +471,7 @@ Automatically create a support ticket for every onboarding or offboarding reques
 
 A restricted page (`/hr`) that lets HR staff submit onboarding/offboarding requests without exposing the full admin dashboard (no license assignment, no Snipe-IT, no Graph user deletion, etc. — see below for what still happens automatically in the background).
 
-**Access:** Only users listed in `ALLOWED_HR` (see [Environment Variables](#environment-variables)). After SSO login, HR users are redirected straight to `/hr` and can also open `/progress`; every other route (`/`, `/tasks`, `/offboarding`, `/settings`, `/snipeit`) returns `403 Forbidden` for this role.
+**Access:** Only users in the **HR** access list (see [Access Roles](#access-roles)) and admins. After SSO login, HR users are redirected straight to `/hr` and can also open `/progress`; every other route (`/`, `/tasks`, `/offboarding`, `/settings`, `/snipeit`) returns `403 Forbidden` for this role.
 
 **Onboarding tab** — fields: Name Surname (single field — typed as one string, e.g. "Jane Doe", and split automatically into first/last name), Company (dropdown, built from [Company Matcher Configuration](#company-matcher-configuration)), Position *(optional)*, Mobile Number *(optional)*, Line Manager (searched from the company's tenant), Date (native date picker only — no manual typing). Only Name Surname, Company, Line Manager and Date are required to submit.
 
@@ -466,7 +485,7 @@ Each tab optionally includes a **Teams Notification** block — see below. It on
 
 ## Teams Notifications (Optional)
 
-When enabled, creating a task from the [HR page](#hr-self-service-page) can post a message to a Microsoft Teams channel, optionally @mentioning specific people (e.g. "Offboarding - Jane Doe" + "@IT Colleague, please revoke her badge access."). **This feature is fully optional** — if you don't need it, leave `TEAMS_NOTIFICATIONS_ENABLED=false` (the default) and skip this section entirely; nothing else in the app depends on it.
+When enabled, creating a task from the [HR page](#hr-self-service-page) can post a message to a Microsoft Teams channel, optionally @mentioning specific people (e.g. "Offboarding - Jane Doe" + "@IT Colleague, please revoke her badge access."). **This feature is fully optional** — if you don't need it, leave it switched off in Settings (the default) and skip this section entirely; nothing else in the app depends on it.
 
 Delivery goes through a **Power Automate Workflow**, not a direct Microsoft Graph API call — Graph's `ChannelMessage.Send` permission only exists as a *Delegated* permission (no Application/app-only variant), which doesn't fit this app's daemon/service-account backend. Power Automate avoids having to manage a delegated user token for a bot account.
 
@@ -499,7 +518,7 @@ Do **not** try to reconstruct the card manually inside the flow (e.g. with `conc
    ```env
    TEAMS_NOTIFICATIONS_WEBHOOK_URL=https://your-flow-trigger-url...
    ```
-3. Restart the app, then enable the feature from **Settings → Teams Notifications** in the admin dashboard (or set `TEAMS_NOTIFICATIONS_ENABLED=true` directly in `.env`). Enabling via the UI is rejected with a clear error if the webhook URL above isn't configured yet — this is intentional, mirroring how `ZAMMAD_ENABLED`/`SNIPEIT_ENABLED` require their URL/token to already be set.
+3. Restart the app, then switch the feature on in **Settings → Teams notifications** (stored as `integrations.teams.enabled` in `settings.json`). Switching it on is rejected with a clear error if the webhook URL above isn't set in `.env` yet — the same rule applies to Zammad, Snipe-IT and PTO.
 
 ### Step 4 — Test the flow directly (before relying on the app)
 
@@ -584,15 +603,19 @@ OAS/
 │   │   ├── snipeitAssignWorker.js  # Snipe-IT assignment worker
 │   │   ├── taskStore.js            # Task storage service
 │   │   ├── tenantConfig.js         # Tenant configuration
-│   │   ├── settingsStore.js        # Settings storage
+│   │   ├── settingsService.js      # Business settings (settings.json): load/cache, validation, atomic save, audit
 │   │   ├── zammad.service.js       # Zammad ticketing service
 │   ├── views/
 │   │   ├── progress.html           # Progress page template
 │   │   └── hr.html                 # HR self-service page template
 │   └── db/                          # Data storage
+│       ├── settings.json           # Business settings (created on first start, git-ignored)
+│       ├── settings.example.json   # Example / format reference for settings.json
+│       ├── settings.json.bak       # Previous settings version (git-ignored)
+│       ├── settings-audit.log      # Who changed which settings and when (git-ignored)
 │       ├── tasks.json              # Tasks database
 │       ├── snipeit_assign.json     # Snipe-IT assignments database
-│       └── teamsDefaults.json      # Saved default Teams note/mentions per request type
+│       └── teamsDefaults.json      # Saved default Teams note/mentions per request type (created on demand, git-ignored)
 ├── .env.example                     # Environment variables example
 ├── .dockerignore                    # Docker ignore file
 ├── docker-compose.yml               # Docker Compose configuration
@@ -632,22 +655,24 @@ Mobile number: [Phone]
 
 ### Data Storage
 - Tasks are stored in `server/db/tasks.json` (JSON file-based storage)
+- Business settings are stored in `server/db/settings.json` (see [Configuration Model](#configuration-model))
 - Snipe-IT assignments are stored in `server/db/snipeit_assign.json`
 - Duplicate key: `fullName + startDate` (prevents duplicate employee entries)
 
 ### Email Handling
 - Outgoing emails use the sender account configured in `MAIL_SENDER_UPN`
 - For testing/development: Set `TEST_RECIPIENT` to redirect all emails to a test address
-- Email recipients are configured per request type (licenses, assets)
+- Email recipients are configured per request type (licenses, assets, reminders) in Settings
 
 ### Security
 - Webhook validation uses Teams HMAC signature from `Authorization` header
 - Session secret should be a strong random string in production
 - All API endpoints (except `/health` and `/webhook/teams`) require authentication
-- Access model (three roles, set by which `ALLOWED_*` list a user's email appears in):
-  - `ALLOWED_EMAILS` → `admin`: full dashboard access (`/`) + progress (`/progress`) + HR page (`/hr`)
-  - `ALLOWED_SPECTATORS` → `spectator`: progress-only access (`/progress`)
-  - `ALLOWED_HR` → `hr`: HR self-service page (`/hr`) + progress (`/progress`) only
+- Access model (three roles, set by which list in **Settings → Access** a user's email appears in; re-checked on every request):
+  - Admins → `admin`: full dashboard access (`/`) + progress (`/progress`) + HR page (`/hr`)
+  - Spectators → `spectator`: progress-only access (`/progress`)
+  - HR → `hr`: HR self-service page (`/hr`) + progress (`/progress`) only
+- Secrets stay in `.env`, which the app only reads; the Settings UI shows whether a secret is set, never its value
 - In production, ensure `SESSION_SECRET` is set to a secure value
 
 ### Teams Webhook
@@ -703,9 +728,19 @@ Mobile number: [Phone]
 - Verify `.env` file is in the project root
 - Ensure `server/db/` directory has write permissions
 
-### Teams Notifications toggle won't save / "Save failed" in Settings
-- This is expected validation, not a bug: enabling `TEAMS_NOTIFICATIONS_ENABLED` via the Settings UI is rejected until `TEAMS_NOTIFICATIONS_WEBHOOK_URL` is already set directly in `.env` (see [Teams Notifications](#teams-notifications-optional), Step 3) — the same rule already applies to `ZAMMAD_ENABLED`/`SNIPEIT_ENABLED`.
-- Since the checkbox's value is submitted on every Settings save (not just when changed), leaving it checked while the URL is missing will block *all* settings saves until the URL is configured or the checkbox is unchecked.
+### An integration toggle won't save / "Save failed" in Settings
+- Expected validation: switching Teams notifications, Zammad, Snipe-IT or PTO **on** is rejected until its URL/key is set in `.env` and the app has been restarted (see [Teams Notifications](#teams-notifications-optional), Step 3). The Settings window shows "Not set in .env" next to each missing secret.
+- The check only runs when a switch goes from off to on, so it never blocks saving other settings.
+
+### "Settings were changed since you opened them"
+- Someone else (or a manual edit of `settings.json`) saved in the meantime. Close and reopen Settings, then apply your change again.
+
+### Locked out / nobody can log in
+- Add your email to `access.admins` in `server/db/settings.json` on the server. The file is re-read automatically; no restart needed.
+- On first start the access lists are imported from `ALLOWED_EMAILS` / `ALLOWED_SPECTATORS` / `ALLOWED_HR` in `.env`; if those were empty, `access.admins` is empty too.
+
+### settings.json got corrupted
+- The app keeps running with the last good version and logs `[settings] Failed to read ...`. Restore `server/db/settings.json.bak` or fix the JSON by hand.
 
 ### Teams message sends but @mentions show as plain text
 - The `<at>Name</at>` text must match **exactly** between the visible message and the corresponding `entities[].text` entry — verify both sides in `server/services/teamsNotify.js` if you've customized it.

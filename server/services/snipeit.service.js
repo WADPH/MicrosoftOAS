@@ -1,5 +1,8 @@
+const { getSettings } = require("./settingsService");
+
+// Enabled flag and asset-tag prefixes come from Settings; SNIPEIT_URL / SNIPEIT_API_KEY stay in .env
 function isEnabled() {
-  return String(process.env.SNIPEIT_ENABLED || "false").trim().toLowerCase() === "true";
+  return getSettings().integrations.snipeit.enabled;
 }
 
 function getBaseUrl() {
@@ -187,11 +190,12 @@ async function checkinAsset(assetId) {
 }
 
 function getSnipeitConfig() {
+  const { snipeit } = getSettings().integrations;
   return {
-    enabled: isEnabled(),
+    enabled: snipeit.enabled,
     url: getBaseUrl(),
-    laptopPrefix: String(process.env.SNIPEIT_LAPTOP_PREFIX || "PC-").trim(),
-    monitorPrefix: String(process.env.SNIPEIT_MONITOR_PREFIX || "MN-").trim()
+    laptopPrefix: snipeit.laptopPrefix,
+    monitorPrefix: snipeit.monitorPrefix
   };
 }
 

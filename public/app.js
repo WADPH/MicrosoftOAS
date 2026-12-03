@@ -381,19 +381,6 @@ function validateEmailList(label, value) {
   }
 }
 
-function validateRedirectUri(value) {
-  const raw = String(value || "").trim();
-  let parsed;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    throw new Error("SSO Callback URL must be a valid URL");
-  }
-  if (!["http:", "https:"].includes(parsed.protocol)) {
-    throw new Error("SSO Callback URL must use http or https");
-  }
-}
-
 function normalizeCompanyMatcherKey(value) {
   return String(value || "")
     .trim()
@@ -406,9 +393,10 @@ function isValidDomain(value) {
   return /^(?=.{1,253}$)(?!-)(?:[a-zA-Z0-9-]{1,63}\.)+[a-zA-Z]{2,63}$/.test(String(value || "").trim().toLowerCase());
 }
 
+// Tooltip: where the value is stored in server/db/settings.json
 function matcherVarName(key, suffix) {
   const normalized = normalizeCompanyMatcherKey(key) || "KEY";
-  return `COMPANY_MATCHER_${normalized}_${suffix}`;
+  return `settings.json: companies[${normalized}].${suffix.toLowerCase()}`;
 }
 
 function normalizeTenantKey(value) {
@@ -3034,7 +3022,7 @@ function createCompanyMatcherCard(entry = {}, tenantOptions = []) {
     </div>
     <div class="grid2">
       <div class="field">
-        <label class="companyKeyLabel" title="COMPANY_MATCHER_KEYS">Company Key</label>
+        <label class="companyKeyLabel" title="settings.json: companies[].key">Company Key</label>
         <input class="companyMatcherKey" type="text" placeholder="COMPANY_KEY" />
       </div>
       <div class="field">
@@ -3105,7 +3093,7 @@ function createCompanyMatcherCard(entry = {}, tenantOptions = []) {
   if (selectedTenant && !normalizedTenants.includes(selectedTenant)) {
     const option = document.createElement("option");
     option.value = selectedTenant;
-    option.textContent = `${selectedTenant} (not in TENANTS)`;
+    option.textContent = `${selectedTenant} (not in .env TENANTS)`;
     option.selected = true;
     tenantInput.appendChild(option);
   }
@@ -3123,7 +3111,7 @@ function createCompanyMatcherCard(entry = {}, tenantOptions = []) {
     const codeLabel = card.querySelector(".companyCodeLabel");
     const tenantLabel = card.querySelector(".companyTenantLabel");
     const groupsLabel = card.querySelector(".companyGroupsLabel");
-    keyLabel.title = "COMPANY_MATCHER_KEYS";
+    keyLabel.title = "settings.json: companies[].key";
     patternsLabel.title = patternsVar;
     domainLabel.title = domainVar;
     codeLabel.title = codeVar;
@@ -3288,7 +3276,7 @@ function setCompanyMatcherErrors(entries, tenantOptions = []) {
     if (!tenant) {
       errors.push("Tenant is required.");
     } else if (tenantSet.size > 0 && !tenantSet.has(tenant)) {
-      errors.push("Tenant must exist in TENANTS.");
+      errors.push("Tenant must be listed in TENANTS in .env.");
     }
     const groups = String(row.groups || "")
       .split(",")
@@ -3328,77 +3316,151 @@ function setCompanyMatcherErrors(entries, tenantOptions = []) {
   }
 }
 
+// Settings API: GET /settings -> { revision, updatedAt, updatedBy, settings, environment }
+// state.settings = settings + environment.tenants (kept as .tenants for the tenant pickers)
+function applySettingsResponse(data = {}) {
+  const settings = data.settings || {};
+  state.settingsEnv = data.environment || {};
+  state.settingsRevision = data.revision;
+  state.settings = { ...settings, tenants: Array.isArray(state.settingsEnv.tenants) ? state.settingsEnv.tenants : [] };
+  state.zammadEnabled = Boolean(settings.integrations?.zammad?.enabled);
+
+  const meta = el("settingsMeta");
+  if (meta) {
+    const when = data.updatedAt ? new Date(data.updatedAt).toLocaleString() : "";
+    meta.textContent = data.updatedBy || when
+      ? `Stored in server/db/settings.json · last saved${data.updatedBy ? ` by ${data.updatedBy}` : ""}${when ? ` (${when})` : ""}`
+      : "Stored in server/db/settings.json";
+  }
+}
+
+function joinList(list) {
+  return (Array.isArray(list) ? list : []).join(", ");
+}
+
+function splitList(value) {
+  return String(value || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function fillEnvironmentStatus(env = {}) {
+  setTextValue("envTenants", joinList(env.tenants) || "not set");
+  setTextValue("envRedirectUri", env.redirectUri || "not set");
+  setTextValue("envMailSender", env.mailSender || "not set");
+  el("envTestRecipientWarning")?.classList.toggle("hidden", !env.testRecipient);
+  for (const node of document.querySelectorAll("[data-env-status]")) {
+    const configured = Boolean(env[node.dataset.envStatus]);
+    node.textContent = configured ? "Set in .env" : "Not set in .env - required before enabling";
+  }
+}
+
 function fillSettingsForm(values = {}) {
-  el("settingRedirectUri").value = String(values.REDIRECT_URI || "");
-  el("settingAllowedEmail").value = String(values.ALLOWED_EMAILS || values.ALLOWED_EMAIL || "");
-  el("settingLicenseTo").value = String(values.LICENSE_REQUEST_TO || "");
-  el("settingLicenseCc").value = String(values.LICENSE_REQUEST_CC || "");
-  el("settingAssetsTo").value = String(values.ASSETS_REQUEST_TO || "");
-  el("settingAssetsCc").value = String(values.ASSETS_REQUEST_CC || "");
-  el("settingSnipeitEnabled").checked = String(values.SNIPEIT_ENABLED || "false").toLowerCase() === "true";
-  el("settingSnipeitLaptopPrefix").value = String(values.SNIPEIT_LAPTOP_PREFIX || state.snipeitConfig.laptopPrefix || "PC-");
-  el("settingSnipeitMonitorPrefix").value = String(values.SNIPEIT_MONITOR_PREFIX || state.snipeitConfig.monitorPrefix || "MN-");
-  el("settingZammadEnabled").checked = String(values.ZAMMAD_ENABLED || "false").toLowerCase() === "true";
-  el("settingZammadDefaultCustomer").value = String(values.ZAMMAD_DEFAULT_CUSTOMER || "");
-  el("settingTeamsNotificationsEnabled").checked = String(values.TEAMS_NOTIFICATIONS_ENABLED || "false").toLowerCase() === "true";
-  el("settingReminderNotificationTo").value = String(values.REMINDER_NOTIFICATION_TO || "");
-  el("settingOnboardingDefaultReminderDays").value = String(values.ONBOARDING_DEFAULT_REMINDER_DAYS || "");
-  const companies = values.companies || values.companyMatcher || [];
-  renderCompanyMatcher(companies, values.tenants || []);
+  const access = values.access || {};
+  const mail = values.mail || {};
+  const reminders = values.reminders || {};
+  const integrations = values.integrations || {};
+  el("settingAdmins").value = joinList(access.admins);
+  el("settingSpectators").value = joinList(access.spectators);
+  el("settingHr").value = joinList(access.hr);
+  el("settingLicenseTo").value = joinList(mail.licenseRequest?.to);
+  el("settingLicenseCc").value = joinList(mail.licenseRequest?.cc);
+  el("settingAssetsTo").value = joinList(mail.assetsRequest?.to);
+  el("settingAssetsCc").value = joinList(mail.assetsRequest?.cc);
+  el("settingSnipeitEnabled").checked = Boolean(integrations.snipeit?.enabled);
+  el("settingSnipeitLaptopPrefix").value = String(integrations.snipeit?.laptopPrefix || "PC-");
+  el("settingSnipeitMonitorPrefix").value = String(integrations.snipeit?.monitorPrefix || "MN-");
+  el("settingZammadEnabled").checked = Boolean(integrations.zammad?.enabled);
+  el("settingZammadDefaultCustomer").value = String(integrations.zammad?.defaultCustomer || "");
+  el("settingTeamsNotificationsEnabled").checked = Boolean(integrations.teams?.enabled);
+  el("settingPtoEnabled").checked = Boolean(integrations.pto?.enabled);
+  el("settingReminderNotificationTo").value = joinList(reminders.notify?.to);
+  el("settingOnboardingDefaultReminderDays").value = joinList(reminders.onboardingDefaultDays);
+  renderCompanyMatcher(values.companies || [], values.tenants || []);
+  fillEnvironmentStatus(state.settingsEnv);
   state.snipeitConfig.enabled = el("settingSnipeitEnabled").checked;
   applySnipeitUiVisibility();
 }
 
 function readSettingsForm() {
   const companyMatcher = readCompanyMatcherEntries();
+  const current = state.settings || {};
   return {
-    REDIRECT_URI: el("settingRedirectUri").value.trim(),
-    ALLOWED_EMAILS: el("settingAllowedEmail").value.trim(),
-    LICENSE_REQUEST_TO: el("settingLicenseTo").value.trim(),
-    LICENSE_REQUEST_CC: el("settingLicenseCc").value.trim(),
-    ASSETS_REQUEST_TO: el("settingAssetsTo").value.trim(),
-    ASSETS_REQUEST_CC: el("settingAssetsCc").value.trim(),
-    SNIPEIT_ENABLED: String(Boolean(el("settingSnipeitEnabled").checked)),
-    SNIPEIT_LAPTOP_PREFIX: el("settingSnipeitLaptopPrefix").value.trim(),
-    SNIPEIT_MONITOR_PREFIX: el("settingSnipeitMonitorPrefix").value.trim(),
-    ZAMMAD_ENABLED: String(Boolean(el("settingZammadEnabled").checked)),
-    ZAMMAD_DEFAULT_CUSTOMER: el("settingZammadDefaultCustomer").value.trim(),
-    TEAMS_NOTIFICATIONS_ENABLED: String(Boolean(el("settingTeamsNotificationsEnabled").checked)),
-    REMINDER_NOTIFICATION_TO: el("settingReminderNotificationTo").value.trim(),
-    ONBOARDING_DEFAULT_REMINDER_DAYS: el("settingOnboardingDefaultReminderDays").value.trim(),
-    companyMatcher: companyMatcher.map((row) => ({
-      key: normalizeCompanyMatcherKey(row.key),
-      patterns: row.patterns
-        .split(",")
-        .map((x) => x.trim())
-        .filter(Boolean)
-        .join(","),
-      domain: row.domain.trim().toLowerCase(),
-      code: row.code.trim(),
-      tenant: normalizeTenantKey(row.tenant),
-      groups: String(row.groups || "")
-        .split(",")
-        .map((id) => normalizeGroupId(id))
-        .filter(Boolean)
-    })),
+    settings: {
+      access: {
+        admins: splitList(el("settingAdmins").value),
+        spectators: splitList(el("settingSpectators").value),
+        hr: splitList(el("settingHr").value)
+      },
+      mail: {
+        licenseRequest: { to: splitList(el("settingLicenseTo").value), cc: splitList(el("settingLicenseCc").value) },
+        assetsRequest: { to: splitList(el("settingAssetsTo").value), cc: splitList(el("settingAssetsCc").value) }
+      },
+      reminders: {
+        // CC has no field in the form: keep what is stored
+        notify: { to: splitList(el("settingReminderNotificationTo").value), cc: current.reminders?.notify?.cc || [] },
+        onboardingDefaultDays: splitList(el("settingOnboardingDefaultReminderDays").value)
+      },
+      integrations: {
+        snipeit: {
+          enabled: el("settingSnipeitEnabled").checked,
+          laptopPrefix: el("settingSnipeitLaptopPrefix").value.trim(),
+          monitorPrefix: el("settingSnipeitMonitorPrefix").value.trim()
+        },
+        zammad: {
+          enabled: el("settingZammadEnabled").checked,
+          defaultCustomer: el("settingZammadDefaultCustomer").value.trim()
+        },
+        teams: { enabled: el("settingTeamsNotificationsEnabled").checked },
+        pto: { enabled: el("settingPtoEnabled").checked }
+      },
+      companies: companyMatcher.map((row) => ({
+        key: normalizeCompanyMatcherKey(row.key),
+        patterns: splitList(row.patterns),
+        domain: row.domain.trim().toLowerCase(),
+        code: row.code.trim(),
+        tenant: normalizeTenantKey(row.tenant),
+        groups: splitList(row.groups).map((id) => normalizeGroupId(id)).filter(Boolean)
+      }))
+    },
     _companyMatcherMeta: companyMatcher
   };
 }
 
 function validateSettingsPayload(payload) {
-  validateRedirectUri(payload.REDIRECT_URI);
-  validateEmailList("Allowed Email(s)", payload.ALLOWED_EMAILS);
-  validateEmailList("License Request To", payload.LICENSE_REQUEST_TO);
-  validateEmailList("License Request CC", payload.LICENSE_REQUEST_CC);
-  validateEmailList("Assets Request To", payload.ASSETS_REQUEST_TO);
-  validateEmailList("Assets Request CC", payload.ASSETS_REQUEST_CC);
-  if (!payload.SNIPEIT_LAPTOP_PREFIX) {
+  const { access, mail, reminders, integrations } = payload.settings;
+  const emailLists = [
+    ["Admins", access.admins],
+    ["Spectators", access.spectators],
+    ["HR", access.hr],
+    ["License request To", mail.licenseRequest.to],
+    ["License request CC", mail.licenseRequest.cc],
+    ["Assets request To", mail.assetsRequest.to],
+    ["Assets request CC", mail.assetsRequest.cc],
+    ["Reminder notification email(s)", reminders.notify.to]
+  ];
+  for (const [label, list] of emailLists) {
+    validateEmailList(label, list.join(","));
+  }
+  if (access.admins.length === 0) {
+    throw new Error("At least one admin is required");
+  }
+  const me = String(state.currentUser?.email || "").trim().toLowerCase();
+  if (me && !access.admins.map((x) => x.toLowerCase()).includes(me)) {
+    throw new Error(`You cannot remove yourself (${me}) from admins`);
+  }
+  const badDay = reminders.onboardingDefaultDays.find((day) => !/^\d+$/.test(day) || Number(day) <= 0);
+  if (badDay !== undefined) {
+    throw new Error(`Default days before must be positive whole numbers (got "${badDay}")`);
+  }
+  if (!integrations.snipeit.laptopPrefix) {
     throw new Error("Laptop Prefix is required");
   }
-  if (!payload.SNIPEIT_MONITOR_PREFIX) {
+  if (!integrations.snipeit.monitorPrefix) {
     throw new Error("Monitor Prefix is required");
   }
-  if (payload.ZAMMAD_DEFAULT_CUSTOMER && !isValidEmail(payload.ZAMMAD_DEFAULT_CUSTOMER)) {
+  if (integrations.zammad.defaultCustomer && !isValidEmail(integrations.zammad.defaultCustomer)) {
     throw new Error("Zammad Default Customer must be a valid email address");
   }
 
@@ -3413,8 +3475,7 @@ function validateSettingsPayload(payload) {
 
 async function loadSettings() {
   const data = await api("/settings");
-  state.settings = data?.values || {};
-  state.zammadEnabled = String(state.settings?.ZAMMAD_ENABLED || "false").toLowerCase() === "true";
+  applySettingsResponse(data);
   fillSettingsForm(state.settings);
   applyZammadUiVisibility();
   await loadSnipeitAssignTasks().catch(() => {});
@@ -3425,8 +3486,7 @@ async function loadSettings() {
 async function loadZammadAvailability() {
   try {
     const data = await api("/settings");
-    const values = data?.values || {};
-    state.zammadEnabled = String(values.ZAMMAD_ENABLED || "false").toLowerCase() === "true";
+    state.zammadEnabled = Boolean(data?.settings?.integrations?.zammad?.enabled);
   } catch (error) {
     state.zammadEnabled = false;
   }
@@ -3455,13 +3515,16 @@ async function saveSettings() {
   validateSettingsPayload(payload);
   delete payload._companyMatcherMeta;
 
+  // revision = optimistic lock: the server answers 409 if settings changed since this form was loaded
   const response = await api("/settings", {
     method: "PATCH",
-    body: JSON.stringify(payload)
+    body: JSON.stringify({ revision: state.settingsRevision, settings: payload.settings })
   });
 
-  state.settings = response?.values || payload;
+  applySettingsResponse(response);
   fillSettingsForm(state.settings);
+  applyZammadUiVisibility();
+  loadPtoMeta().catch(() => {});
   await loadSnipeitConfig();
   if (!state.snipeitConfig.enabled) {
     const task = getCurrentTask();

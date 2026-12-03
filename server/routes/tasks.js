@@ -19,6 +19,7 @@ const {
   CHECK_INTERVAL_MS: OBJECT_ID_CHECK_INTERVAL_MS
 } = require("../services/objectIdLookupWorker");
 const { validatePtoFields } = require("../services/ptoFields");
+const { getSettings } = require("../services/settingsService");
 const {
   getUserByEmail,
   findUserInTenantByEmail,
@@ -130,8 +131,7 @@ function validateSnipeitAssetsInput(input) {
     throw error;
   }
 
-  const laptopPrefix = String(process.env.SNIPEIT_LAPTOP_PREFIX || "PC-").trim();
-  const monitorPrefix = String(process.env.SNIPEIT_MONITOR_PREFIX || "MN-").trim();
+  const { laptopPrefix, monitorPrefix } = getSettings().integrations.snipeit;
   const allowedPrefixes = [laptopPrefix, monitorPrefix].filter(Boolean);
 
   const normalized = input.map((asset) => ({
@@ -170,7 +170,7 @@ router.post("/new", (req, res) => {
   const defaultCompany = getDefaultCompanyMatcher();
   if (!defaultCompany?.code || !defaultCompany?.domain) {
     return res.status(503).json({
-      error: "No company matcher is configured. Set COMPANY_MATCHER_KEYS and matching COMPANY_MATCHER_* values in .env."
+      error: "No company matcher is configured. Add a company in Settings -> Company matcher."
     });
   }
   const result = addTask({
@@ -610,12 +610,7 @@ router.get("/:id/reminders", (req, res) => {
     return res.json({ ok: true, reminders: task.reminders, startDate: task.startDate, isDefault: false });
   }
 
-  const defaultDaysEnv = process.env.ONBOARDING_DEFAULT_REMINDER_DAYS;
-  const defaultDays = String(defaultDaysEnv || "")
-    .split(",")
-    .map((x) => x.trim())
-    .filter((x) => /^\d+$/.test(x))
-    .map((x) => Number(x));
+  const defaultDays = getSettings().reminders.onboardingDefaultDays;
 
   return res.json({
     ok: true,
@@ -939,7 +934,7 @@ router.get("/:id/zammad/agents", async (req, res) => {
   if (!task) {
     return res.status(404).json({ ok: false, error: "Task not found" });
   }
-  if (String(process.env.ZAMMAD_ENABLED || "").trim().toLowerCase() !== "true") {
+  if (!getSettings().integrations.zammad.enabled) {
     return res.status(400).json({ ok: false, error: "Zammad integration is disabled" });
   }
   try {
@@ -957,7 +952,7 @@ router.post("/:id/zammad/ticket", async (req, res) => {
   if (!task) {
     return res.status(404).json({ ok: false, error: "Task not found" });
   }
-  if (String(process.env.ZAMMAD_ENABLED || "").trim().toLowerCase() !== "true") {
+  if (!getSettings().integrations.zammad.enabled) {
     return res.status(400).json({ ok: false, error: "Zammad integration is disabled" });
   }
   const ownerId = Number(req.body?.ownerId);
@@ -985,7 +980,7 @@ router.post("/:id/zammad/offboarding-ticket", async (req, res) => {
   if (task.taskType !== "offboarding") {
     return res.status(400).json({ ok: false, error: "Manual offboarding ticket creation is only available for offboarding tasks" });
   }
-  if (String(process.env.ZAMMAD_ENABLED || "").trim().toLowerCase() !== "true") {
+  if (!getSettings().integrations.zammad.enabled) {
     return res.status(400).json({ ok: false, error: "Zammad integration is disabled" });
   }
 

@@ -1,5 +1,8 @@
+const { getSettings } = require("./settingsService");
+
+// Enabled flag from Settings; the Power Automate URL (TEAMS_NOTIFICATIONS_WEBHOOK_URL) stays in .env
 function isEnabled() {
-  return String(process.env.TEAMS_NOTIFICATIONS_ENABLED || "false").trim().toLowerCase() === "true";
+  return getSettings().integrations.teams.enabled;
 }
 
 function buildAdaptiveCardPayload({ title, fields, note, mentions }) {

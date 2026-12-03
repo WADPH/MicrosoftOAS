@@ -5,5 +5,8 @@ services:
     ports:
       - "3000:3000"
     volumes:
-      - ./.env:/app/.env
+      # Secrets and deployment parameters: read-only, the app never writes it
+      - ./.env:/app/.env:ro
+      # Runtime data: tasks, settings.json (+ .bak, audit log). Mounted as a directory so
+      # settings.json can be replaced atomically (rename does not work on a single-file mount).
       - ./server/db/:/app/server/db/

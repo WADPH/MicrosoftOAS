@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const { getAllTasks, updateTaskById } = require("./taskStore");
 const { sendReminderMail } = require("./mail");
+const { getSettings } = require("./settingsService");
 
 const CHECK_INTERVAL_MS = 15 * 60 * 1000;
 let running = false;
@@ -24,13 +25,9 @@ function computeRemindAt(startDate, daysBefore) {
   return base.toISOString().slice(0, 10);
 }
 
+// Settings -> reminders.onboardingDefaultDays (positive integers, largest first)
 function getDefaultReminderDays() {
-  return String(process.env.ONBOARDING_DEFAULT_REMINDER_DAYS || "")
-    .split(",")
-    .map((x) => x.trim())
-    .filter((x) => /^\d+$/.test(x))
-    .map(Number)
-    .filter((x) => x > 0);
+  return [...getSettings().reminders.onboardingDefaultDays];
 }
 
 /**
