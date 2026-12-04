@@ -146,6 +146,30 @@ function normalizeOffboardingPayload(value = {}) {
   };
 }
 
+function normalizeProcurementOrder(order = {}) {
+  const text = (value) => String(value ?? "").trim();
+  const requestId = Number(order.requestId);
+  const quantity = Number(order.quantity);
+  return {
+    asset: text(order.asset).toLowerCase(),
+    itemType: text(order.itemType).toLowerCase(),
+    externalReference: text(order.externalReference),
+    requestId: Number.isFinite(requestId) && requestId > 0 ? requestId : null,
+    title: text(order.title),
+    requestedBy: text(order.requestedBy),
+    company: text(order.company),
+    quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : 1,
+    status: text(order.status),
+    stage: text(order.stage),
+    stageTeam: text(order.stageTeam),
+    createdAt: text(order.createdAt),
+    lastChangedAt: text(order.lastChangedAt),
+    closedAt: text(order.closedAt),
+    lastCheckedAt: text(order.lastCheckedAt),
+    error: text(order.error)
+  };
+}
+
 function normalizeTask(task = {}) {
   const taskType = String(task.taskType || TASK_TYPE_ONBOARDING).toLowerCase() === TASK_TYPE_OFFBOARDING
     ? TASK_TYPE_OFFBOARDING
@@ -205,6 +229,12 @@ function normalizeTask(task = {}) {
             tenant: String(group?.tenant || "").trim().toUpperCase()
           }))
           .filter((group) => group.id)
+      : [],
+    // Workflow (PTO) Procurement orders, one per ordered equipment item
+    procurementOrders: Array.isArray(task.procurementOrders)
+      ? task.procurementOrders
+          .map((order) => normalizeProcurementOrder(order))
+          .filter((order) => order.asset && order.externalReference)
       : [],
     offboarding: normalizeOffboardingPayload(task.offboarding),
     createdAt: task.createdAt || new Date().toISOString(),

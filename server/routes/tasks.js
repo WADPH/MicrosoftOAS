@@ -21,6 +21,11 @@ const {
 const { validatePtoFields } = require("../services/ptoFields");
 const { getSettings } = require("../services/settingsService");
 const {
+  isEnabled: isProcurementEnabled,
+  createOrdersForTask: createProcurementOrders,
+  refreshOrdersForTask: refreshProcurementOrders
+} = require("../services/procurement.service");
+const {
   getUserByEmail,
   findUserInTenantByEmail,
   getUserLicenseInfo,
@@ -848,9 +853,14 @@ router.post("/:id/approve", async (req, res) => {
       });
     }
 
+    const hasAnyAsset = Object.values(task.assets || {}).some((x) => Boolean(x));
+
+    // Equipment request email: optional, off by default (Settings -> Email -> Assets)
     try {
-      const hasAnyAsset = Object.values(task.assets || {}).some((x) => Boolean(x));
-      if (hasAnyAsset) {
+      if (!getSettings().mail.assetsRequest.enabled) {
+        console.log("[approve] Assets email disabled in Settings, skipping");
+        steps.push({ step: "assets", action: "skipped_disabled", success: true });
+      } else if (hasAnyAsset) {
         await sendAssetsMail(task);
         console.log("[approve] Assets email sent");
         steps.push({ step: "assets", action: "email_request", success: true });
@@ -861,6 +871,31 @@ router.post("/:id/approve", async (req, res) => {
     } catch (assetsError) {
       console.error("[approve] Assets step failed", assetsError);
       stepErrors.push({ step: "assets", message: assetsError.message || "unknown assets error" });
+    }
+
+    // Workflow (PTO Procurement) orders: one per selected item, sent on behalf of the approving admin
+    try {
+      if (!isProcurementEnabled()) {
+        steps.push({ step: "procurement", action: "skipped_disabled", success: true });
+      } else if (!hasAnyAsset) {
+        steps.push({ step: "procurement", action: "skipped_no_assets", success: true });
+      } else {
+        const orderResult = await createProcurementOrders(task.id, { requesterEmail: req.user?.email });
+        console.log(
+          `[approve] Procurement orders: ${orderResult.created} created, ${orderResult.existing} already existed, ${orderResult.failed.length} failed`
+        );
+        if (orderResult.failed.length > 0) {
+          stepErrors.push({
+            step: "procurement",
+            message: orderResult.failed.map((row) => `${row.asset}: ${row.message}`).join("; ")
+          });
+        } else {
+          steps.push({ step: "procurement", action: "orders", success: true, created: orderResult.created, existing: orderResult.existing });
+        }
+      }
+    } catch (procurementError) {
+      console.error("[approve] Procurement step failed", procurementError.message);
+      stepErrors.push({ step: "procurement", message: procurementError.message || "unknown procurement error" });
     }
 
     try {
@@ -926,6 +961,42 @@ router.post("/:id/approve", async (req, res) => {
     const failedTask = updateTaskById(existingTask.id, { status: "error", errorMessage: error.message || "Approval failed", executionLogs: logCollector.logs });
     logCollector.stopCapture();
     return res.status(500).json({ error: "Approval failed", details: error.message, task: failedTask, executionLogs: logCollector.logs });
+  }
+});
+
+// Our own 400/404 pass through; Workflow's 401/403 must not reach the browser as such (the UI treats
+// 401/403 as an expired session), so every upstream failure is reported as 502 with its message.
+function procurementHttpStatus(error) {
+  const status = Number(error?.status);
+  return status === 400 || status === 404 ? status : 502;
+}
+
+// PTO Procurement: create the missing orders for the task's selected equipment (safe to repeat)
+router.post("/:id/procurement/orders", async (req, res) => {
+  try {
+    if (!isProcurementEnabled()) {
+      return res.status(400).json({ ok: false, error: "PTO Procurement is disabled in Settings" });
+    }
+    const result = await createProcurementOrders(req.params.id, { requesterEmail: req.user?.email });
+    return res.json({ ok: true, ...result });
+  } catch (error) {
+    return res.status(procurementHttpStatus(error)).json({
+      ok: false,
+      error: error.message || "Failed to create procurement orders"
+    });
+  }
+});
+
+// PTO Procurement: re-read the status of the task's open orders now (otherwise polled every few hours)
+router.post("/:id/procurement/refresh", async (req, res) => {
+  try {
+    const result = await refreshProcurementOrders(req.params.id);
+    return res.json({ ok: true, ...result });
+  } catch (error) {
+    return res.status(procurementHttpStatus(error)).json({
+      ok: false,
+      error: error.message || "Failed to refresh procurement orders"
+    });
   }
 });
 

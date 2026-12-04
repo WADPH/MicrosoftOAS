@@ -3593,3 +3593,66 @@ body:has(#appScreen:not(.hidden)) #appSkeleton {
   color: var(--danger-solid);
   margin-left: 2px;
 }
+
+/* Settings -> PTO -> Procurement */
+.procurementRequesters {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.procurementRequesterRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.procurementRequesterEmail {
+  font-size: 13px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+/* Task -> Equipment -> Workflow orders */
+.procurementOrdersList {
+  display: grid;
+  gap: 8px;
+}
+
+.procurementOrderRow {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.procurementOrderRow.hasError {
+  border-color: var(--danger-solid);
+}
+
+.procurementOrderTitle {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.procurementOrderError {
+  font-size: 13px;
+  color: var(--danger-solid);
+  overflow-wrap: anywhere;
+}
+
+.procurementOrdersActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+@media (max-width: 640px) {
+  .procurementRequesterRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

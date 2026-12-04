@@ -10,7 +10,7 @@
   },
   "mail": {
     "licenseRequest": { "to": ["procurement@company1.az"], "cc": [] },
-    "assetsRequest": { "to": ["assets@company1.az"], "cc": [] }
+    "assetsRequest": { "enabled": false, "to": ["assets@company1.az"], "cc": [] }
   },
   "reminders": {
     "notify": { "to": ["it@company1.az"], "cc": [] },
@@ -20,7 +20,22 @@
     "snipeit": { "enabled": false, "laptopPrefix": "PC-", "monitorPrefix": "MN-" },
     "zammad": { "enabled": false, "defaultCustomer": "" },
     "teams": { "enabled": false },
-    "pto": { "enabled": false }
+    "pto": {
+      "enabled": false,
+      "procurement": {
+        "enabled": false,
+        "itemTypes": {
+          "laptop": "laptop",
+          "monitor": "monitor",
+          "keyboard": "keyboard",
+          "mouse": "mouse",
+          "headphones": "headphones"
+        },
+        "requesters": [
+          { "email": "admin@company1.az", "microsoftId": "00000000-0000-0000-0000-000000000000" }
+        ]
+      }
+    }
   },
   "companies": [
     {
@@ -28,8 +43,9 @@
       "patterns": ["company1", "company1llc"],
       "domain": "company1.az",
       "code": "C1",
-      "tenant": "EIGROUP",
-      "groups": []
+      "tenant": "TENANT1",
+      "groups": [],
+      "procurementCompany": "COMPANY1"
     }
   ]
 }

@@ -18,6 +18,7 @@ const { requireMainAccess, requireProgressAccess, requireProgressEditAccess, req
 const { startSnipeitAssignWorker, processPendingAssignTasks } = require("./services/snipeitAssignWorker");
 const { startReminderWorker, processDueReminders } = require("./services/reminderWorker");
 const { startObjectIdLookupWorker, processPendingLookups } = require("./services/objectIdLookupWorker");
+const { startProcurementWorker, pollOpenOrders } = require("./services/procurement.service");
 const csrfProtection = require("./middleware/csrfProtection");
 const { getTasksByType, toPublicTask } = require("./services/taskStore");
 const {
@@ -200,5 +201,9 @@ app.listen(port, () => {
   startObjectIdLookupWorker();
   processPendingLookups().catch((error) => {
     console.error("[object-id-worker] startup run failed", error.message);
+  });
+  startProcurementWorker();
+  pollOpenOrders().catch((error) => {
+    console.error("[procurement-worker] startup run failed", error.message);
   });
 });

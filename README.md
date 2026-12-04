@@ -24,6 +24,8 @@ A self-hosted automation platform for managing employee onboarding and offboardi
 - [Integrations](#integrations)
   - [Snipe-IT Asset Management](#snipe-it-asset-management)
   - [Zammad Ticketing System](#zammad-ticketing-system)
+  - [Equipment Ordering](#equipment-ordering)
+  - [PTO Procurement (Workflow IT orders)](#pto-procurement-workflow-it-orders)
 - [HR Self-Service Page](#hr-self-service-page)
 - [Teams Notifications (Optional)](#teams-notifications-optional)
 - [Project Structure](#project-structure)
@@ -272,7 +274,7 @@ Maps incoming requests to a company, its email domain and its Azure AD tenant. C
     "key": "COMPANY1",
     "patterns": ["company1", "company1 llc", "ei-group"],
     "domain": "company1.az",
-    "code": "EIG",
+    "code": "C1",
     "tenant": "COMPANY1",
     "groups": []
   },
@@ -294,6 +296,7 @@ Maps incoming requests to a company, its email domain and its Azure AD tenant. C
 - `code`: Short company code (license balance source)
 - `tenant`: Which tenant credentials to use (must be listed in `TENANTS` in `.env`)
 - `groups`: Azure AD group IDs that new users are added to by default (optional)
+- `procurementCompany`: HCM company name sent to Workflow by [PTO Procurement](#pto-procurement-workflow-it-orders) (free text; Workflow rejects unknown names and lists the valid ones). Empty = equipment cannot be ordered for this company
 
 ---
 
@@ -395,6 +398,8 @@ GET /tasks/:id               # Get specific task
 PATCH /tasks/:id             # Update task
 DELETE /tasks/:id            # Delete task
 POST /tasks/:id/approve      # Approve task
+POST /tasks/:id/procurement/orders   # PTO Procurement: create the missing Workflow orders (safe to repeat)
+POST /tasks/:id/procurement/refresh  # PTO Procurement: re-read the status of open orders now
 ```
 
 ### Settings Management
@@ -402,6 +407,8 @@ POST /tasks/:id/approve      # Approve task
 ```http
 GET /settings                # { revision, updatedAt, updatedBy, settings, environment }
 PATCH /settings              # Body: { revision, settings: { <section>: {...} } }
+GET /settings/procurement/item-types              # Item keys Workflow accepts (?refresh=1 skips the 10 min cache)
+GET /settings/procurement/microsoft-id?email=...  # Entra object ID of a user in the PTO tenant
 ```
 
 `settings` has the sections `access`, `mail`, `reminders`, `integrations`, `companies` (see `server/db/settings.example.json`). Sections not sent are left unchanged. `revision` must be the value from the last GET, otherwise the response is `409`. `environment` is read-only: tenants, `REDIRECT_URI`, mail sender and whether each integration's URL/key is set in `.env` (secret values are never returned).
@@ -463,6 +470,32 @@ Automatically create a support ticket for every onboarding or offboarding reques
 **Setup:**
 1. Set `ZAMMAD_URL` and `ZAMMAD_API_TOKEN` in `.env` and restart
 2. In **Settings → Zammad**, switch it on and set the default customer (used when the requester cannot be resolved)
+
+### Equipment Ordering
+
+The **Equipment** tab of an onboarding task has checkboxes for laptop, monitor, keyboard, mouse and headphones. On approve, the selected items can be ordered in two independent ways, both **off by default**:
+
+- **Equipment request email** (**Settings → Email → Assets**): one email for everything selected, sent to the configured recipients. When the switch is off, no equipment email is sent and the email block is hidden on tasks.
+- **PTO Procurement** (**Settings → PTO → Procurement**): one Workflow IT order per item, with status tracking. See below.
+
+### PTO Procurement (Workflow IT orders)
+
+Creates standard IT orders for a new employee in Workflow (Procurement) and reads their status back. Each order becomes a normal request in the IT flow, handled on the board by IT and Procurement as usual.
+
+**How it works**
+- On approve, OAS creates **one order per selected item** (a laptop and a monitor are two orders). Each order has its own reference `OAS-<taskId>-<item>`; sending the same reference again returns the existing order, so approving again or pressing **Create missing orders** never creates duplicates.
+- The order is sent on behalf of the **admin who approves** (the requester). The requester sees the request, gets its emails and can cancel it, and must be an active member of a team in the IT flow.
+- The new employee is sent as text: name, position, start date. The company is sent as the HCM name set on the task's company (`procurementCompany`); that company's director approves the order.
+- Status is polled: on startup and then every 4 hours for every open order, until it is `Closed`. **Refresh status** on the task checks immediately. Stage changes are written to the task's execution log. `Closed` alone does not say delivered or cancelled — the stage name does, so it is shown as text.
+- Errors (missing Microsoft ID, unknown item type, company not mapped, requester not in the IT flow, ...) are shown on the order and fail the approve step `procurement`; fix the cause and press **Create missing orders**.
+
+**Setup**
+1. The Workflow team grants the `ProcurementOrders.ReadWrite` application permission (admin consent) to the same app registration OAS uses for PTO. Nothing changes in `.env`: the API is on the same host (`PTO_API_URL`, base path `/api/procurement/external`), with the same token and `PTO_API_SCOPE`. OAS drops its cached token and retries once on 401/403, so a token issued before the grant is replaced automatically.
+2. **Settings → PTO**: the PTO integration must be on; switch **Procurement** on.
+3. **Item types**: press **Load from Workflow** and set the Workflow item key for each equipment checkbox (empty = never ordered).
+4. **Requesters**: for every admin who approves tasks, press **Look up** (finds the Entra object ID in the PTO tenant) or paste the Microsoft ID.
+5. **Company matcher**: set **Procurement company** on each company to its HCM company name, as agreed with the Workflow team (case is ignored).
+6. The API runs on production only (other environments answer 503) and there is no test environment: agree a first real order with the Workflow team as the end-to-end test.
 
 ---
 
@@ -603,6 +636,8 @@ OAS/
 │   │   ├── taskStore.js            # Task storage service
 │   │   ├── tenantConfig.js         # Tenant configuration
 │   │   ├── settingsService.js      # Business settings (settings.json): load/cache, validation, atomic save, audit
+│   │   ├── pto.service.js          # PTO API client (token, positions, shared request helper)
+│   │   ├── procurement.service.js  # PTO Procurement: Workflow IT orders per task + status polling
 │   │   ├── zammad.service.js       # Zammad ticketing service
 │   ├── views/
 │   │   ├── progress.html           # Progress page template

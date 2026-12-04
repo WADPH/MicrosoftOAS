@@ -209,7 +209,7 @@ async function initApp() {
 
   // Non-critical data is loaded in background to keep initial load responsive.
   loadSnipeitConfig().catch(() => {});
-  loadZammadAvailability().catch(() => {});
+  loadFeatureFlags().catch(() => {});
   loadPtoMeta().catch(() => {});
   loadOffboardingMeta().catch(() => {});
   loadOffboardingTasks().catch(() => {});
@@ -1248,7 +1248,8 @@ function refreshMailVisibilityAndPreview() {
   const anyAsset = hasAnyAssetSelected();
 
   licenseSection.classList.toggle("hidden", skipLicense || !licenseRequired);
-  assetsSection.classList.toggle("hidden", !anyAsset);
+  // The equipment email is optional (Settings -> Email -> Assets, off by default)
+  assetsSection.classList.toggle("hidden", !anyAsset || !state.assetsMailEnabled);
   if (licenseControlsWrap) {
     licenseControlsWrap.classList.toggle("hidden", skipLicense);
   }
@@ -2148,6 +2149,106 @@ function setupPasswordToggle(inputId, buttonId) {
   });
 }
 
+// ---- Equipment: how it is ordered + Workflow (PTO Procurement) orders ---------------------------
+
+function applyEquipmentUiVisibility() {
+  const hint = el("equipmentOrderHint");
+  if (hint) {
+    const ways = [];
+    if (state.procurementEnabled) ways.push("a Workflow order is created for each item");
+    if (state.assetsMailEnabled) ways.push("one request email is sent for everything selected");
+    hint.textContent = ways.length
+      ? `On approve, ${ways.join(" and ")}`
+      : "Ordering is off: no email or Workflow order is sent (see Settings)";
+  }
+  renderProcurementOrders(getCurrentTask());
+  if (getCurrentTask()) refreshMailVisibilityAndPreview();
+}
+
+function formatOrderTime(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+function renderProcurementOrders(task) {
+  const section = el("procurementOrdersSection");
+  const list = el("procurementOrdersList");
+  if (!section || !list) return;
+  const orders = Array.isArray(task?.procurementOrders) ? task.procurementOrders : [];
+  // Shown while the feature is on, or when the task already has orders from earlier
+  section.classList.toggle("hidden", !task || (!state.procurementEnabled && orders.length === 0));
+  el("createProcurementOrdersBtn")?.classList.toggle("hidden", !state.procurementEnabled);
+  el("refreshProcurementOrdersBtn")?.classList.toggle("hidden", !orders.some((order) => order.requestId));
+
+  list.innerHTML = "";
+  if (orders.length === 0) {
+    list.innerHTML = `<div class="companyMatcherEmpty">No orders yet. They are created when the task is approved.</div>`;
+    return;
+  }
+  for (const order of orders) {
+    const row = document.createElement("div");
+    row.className = `procurementOrderRow${order.error ? " hasError" : ""}`;
+    const title = document.createElement("div");
+    title.className = "procurementOrderTitle";
+    title.textContent = order.title || PROCUREMENT_ASSET_LABELS[order.asset] || order.asset;
+    const meta = document.createElement("div");
+    meta.className = "metaSmall";
+    const parts = [];
+    if (order.requestId) parts.push(`Request #${order.requestId}`);
+    if (order.status) parts.push(order.status);
+    if (order.stage) parts.push(`Stage: ${order.stage}${order.stageTeam ? ` (${order.stageTeam})` : ""}`);
+    if (order.requestedBy) parts.push(`by ${order.requestedBy}`);
+    if (order.closedAt) parts.push(`closed ${formatOrderTime(order.closedAt)}`);
+    else if (order.lastChangedAt) parts.push(`last change ${formatOrderTime(order.lastChangedAt)}`);
+    if (!order.requestId && !order.error) parts.push("not created yet");
+    meta.textContent = parts.join(" · ");
+    row.append(title, meta);
+    if (order.error) {
+      const error = document.createElement("div");
+      error.className = "procurementOrderError";
+      error.textContent = order.error;
+      row.appendChild(error);
+    }
+    list.appendChild(row);
+  }
+}
+
+async function runProcurementAction(path, busyText) {
+  const task = getCurrentTask();
+  if (!task) return;
+  const status = el("procurementOrdersStatus");
+  if (status) status.textContent = busyText;
+  try {
+    const data = await api(`/tasks/${encodeURIComponent(task.id)}/procurement/${path}`, { method: "POST", body: "{}" });
+    await loadTasks();
+    if (state.selectedId) selectTask(state.selectedId);
+    if (status) {
+      status.textContent = path === "orders"
+        ? `${data.created || 0} created, ${data.existing || 0} already existed${data.failed?.length ? `, ${data.failed.length} failed` : ""}`
+        : `Status updated${data.changes?.length ? `: ${data.changes.length} change(s)` : ""}`;
+    }
+  } catch (error) {
+    if (status) status.textContent = parseApiError(error);
+  }
+}
+
+function setupProcurementOrders() {
+  el("createProcurementOrdersBtn")?.addEventListener("click", async () => {
+    const task = getCurrentTask();
+    if (!task) return;
+    try {
+      // Save first so the order uses the current checkboxes and employee details
+      await saveTask();
+    } catch (error) {
+      el("procurementOrdersStatus").textContent = error.message;
+      return;
+    }
+    await runProcurementAction("orders", "Creating orders…");
+  });
+  el("refreshProcurementOrdersBtn")?.addEventListener("click", () => runProcurementAction("refresh", "Checking status…"));
+}
+
 function displayOnboardingLogs(task) {
   const container = el("onboardingLogsContainer");
   if (!container) return;
@@ -2253,6 +2354,7 @@ function selectTask(id) {
   
   // Display execution logs
   displayOnboardingLogs(task);
+  renderProcurementOrders(task);
   loadTaskBackgroundJobs().catch(() => {});
 }
 
@@ -3045,9 +3147,15 @@ function createCompanyMatcherCard(entry = {}, tenantOptions = []) {
         <input class="companyMatcherGroups" type="hidden" />
         <div class="companyMatcherGroupsList groupTagList"></div>
       </div>
+      <div class="field">
+        <label class="companyProcurementLabel" title="HCM company name sent to Workflow; its director approves the order. Workflow rejects unknown names and lists the valid ones.">Procurement company <span class="labelHint">PTO Procurement</span></label>
+        <input class="companyMatcherProcurement" type="text" maxlength="200" placeholder="HCM company name (empty = cannot order)" />
+      </div>
     </div>
     <div class="companyMatcherErrors hidden"></div>
   `;
+
+  card.querySelector(".companyMatcherProcurement").value = String(entry.procurementCompany || "");
 
   const keyInput = card.querySelector(".companyMatcherKey");
   const patternsInput = card.querySelector(".companyMatcherPatterns");
@@ -3247,7 +3355,8 @@ function readCompanyMatcherEntries() {
     const code = card.querySelector(".companyMatcherCode").value.trim();
     const tenant = card.querySelector(".companyMatcherTenant").value.trim();
     const groups = card.querySelector(".companyMatcherGroups").value.trim();
-    return { key, patterns, domain, code, tenant, groups, _index: index, _card: card };
+    const procurementCompany = (card.querySelector(".companyMatcherProcurement")?.value.trim() || "").toUpperCase();
+    return { key, patterns, domain, code, tenant, groups, procurementCompany, _index: index, _card: card };
   });
 }
 
@@ -3263,7 +3372,7 @@ function setCompanyMatcherErrors(entries, tenantOptions = []) {
       errors.push("Patterns is required (comma-separated).");
     }
     if (!row.domain || !isValidDomain(row.domain)) {
-      errors.push("Domain must be a valid domain (example: ei-g.com).");
+      errors.push("Domain must be a valid domain (example: example.com).");
     }
     if (!row.code) {
       errors.push("Code Name is required.");
@@ -3319,7 +3428,8 @@ function applySettingsResponse(data = {}) {
   state.settingsEnv = data.environment || {};
   state.settingsRevision = data.revision;
   state.settings = { ...settings, tenants: Array.isArray(state.settingsEnv.tenants) ? state.settingsEnv.tenants : [] };
-  state.zammadEnabled = Boolean(settings.integrations?.zammad?.enabled);
+  state.settingsOptions = data.options || { assetKeys: [] };
+  applyFeatureFlags(settings);
 
   const meta = el("settingsMeta");
   if (meta) {
@@ -3330,8 +3440,147 @@ function applySettingsResponse(data = {}) {
   }
 }
 
+// Flags the task screen needs from Settings
+function applyFeatureFlags(settings = {}) {
+  const pto = settings.integrations?.pto || {};
+  state.zammadEnabled = Boolean(settings.integrations?.zammad?.enabled);
+  state.assetsMailEnabled = Boolean(settings.mail?.assetsRequest?.enabled);
+  state.procurementEnabled = Boolean(pto.enabled && pto.procurement?.enabled);
+}
+
 function joinList(list) {
   return (Array.isArray(list) ? list : []).join(", ");
+}
+
+// ---- Settings -> PTO -> Procurement -------------------------------------------------------------
+
+const PROCUREMENT_ASSET_LABELS = { laptop: "Laptop", monitor: "Monitor", keyboard: "Keyboard", mouse: "Mouse", headphones: "Headphones" };
+const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function renderProcurementItemTypes(itemTypes = {}) {
+  const box = el("procurementItemTypes");
+  if (!box) return;
+  box.innerHTML = "";
+  const keys = state.settingsOptions?.assetKeys?.length ? state.settingsOptions.assetKeys : Object.keys(PROCUREMENT_ASSET_LABELS);
+  for (const asset of keys) {
+    const field = document.createElement("div");
+    field.className = "field";
+    const label = document.createElement("label");
+    label.htmlFor = `procurementItemType_${asset}`;
+    label.textContent = PROCUREMENT_ASSET_LABELS[asset] || asset;
+    const input = document.createElement("input");
+    input.id = `procurementItemType_${asset}`;
+    input.type = "text";
+    input.className = "procurementItemType";
+    input.dataset.asset = asset;
+    input.setAttribute("list", "procurementItemTypeOptions");
+    input.placeholder = "not ordered";
+    input.value = String(itemTypes[asset] || "");
+    field.append(label, input);
+    box.appendChild(field);
+  }
+}
+
+function readProcurementRequesterInputs() {
+  const map = {};
+  for (const input of document.querySelectorAll("#procurementRequesters .procurementRequesterId")) {
+    map[input.dataset.email] = input.value.trim();
+  }
+  return map;
+}
+
+// One row per admin (only admins can approve) plus any stored requester that is no longer an admin
+function renderProcurementRequesters(requesters = null) {
+  const box = el("procurementRequesters");
+  if (!box) return;
+  const values = requesters
+    ? Object.fromEntries(requesters.map((row) => [row.email, row.microsoftId]))
+    : readProcurementRequesterInputs();
+  const admins = splitList(el("settingAdmins")?.value).map((email) => email.toLowerCase());
+  const emails = [...new Set([...admins, ...Object.keys(values).filter((email) => values[email])])];
+  box.innerHTML = "";
+  if (emails.length === 0) {
+    box.innerHTML = `<div class="companyMatcherEmpty">Add admins in Access first.</div>`;
+    return;
+  }
+  for (const email of emails) {
+    const row = document.createElement("div");
+    row.className = "procurementRequesterRow";
+    const name = document.createElement("span");
+    name.className = "procurementRequesterEmail";
+    name.textContent = admins.includes(email) ? email : `${email} (not an admin)`;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "procurementRequesterId";
+    input.dataset.email = email;
+    input.placeholder = "Microsoft ID (GUID)";
+    input.setAttribute("aria-label", `Microsoft ID for ${email}`);
+    input.value = values[email] || "";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ghost small procurementLookupBtn";
+    button.dataset.email = email;
+    button.textContent = "Look up";
+    row.append(name, input, button);
+    box.appendChild(row);
+  }
+}
+
+function applyProcurementSettingsVisibility() {
+  el("procurementSettingsBody")?.classList.toggle("hidden", !el("settingProcurementEnabled")?.checked);
+}
+
+async function loadProcurementItemTypeOptions() {
+  const status = el("procurementItemTypesStatus");
+  if (status) status.textContent = "Loading…";
+  try {
+    const data = await api("/settings/procurement/item-types?refresh=1");
+    const items = Array.isArray(data?.items) ? data.items : [];
+    const list = el("procurementItemTypeOptions");
+    list.innerHTML = "";
+    for (const item of items) {
+      const option = document.createElement("option");
+      option.value = item.key;
+      option.label = item.label && item.label !== item.key ? item.label : "";
+      list.appendChild(option);
+    }
+    if (status) status.textContent = `Workflow offers: ${items.map((item) => item.key).join(", ") || "nothing"}`;
+  } catch (error) {
+    if (status) status.textContent = parseApiError(error);
+  }
+}
+
+// api() throws the raw response body; show just the "error" field when it is JSON
+function parseApiError(error) {
+  try {
+    return JSON.parse(error.message).error || error.message;
+  } catch {
+    return error.message;
+  }
+}
+
+function setupProcurementSettings() {
+  el("settingProcurementEnabled")?.addEventListener("change", applyProcurementSettingsVisibility);
+  el("loadProcurementItemTypesBtn")?.addEventListener("click", () => loadProcurementItemTypeOptions());
+  el("settingAdmins")?.addEventListener("change", () => renderProcurementRequesters());
+  el("procurementRequesters")?.addEventListener("click", async (event) => {
+    const button = event.target.closest(".procurementLookupBtn");
+    if (!button) return;
+    const email = button.dataset.email;
+    const input = button.parentElement.querySelector(".procurementRequesterId");
+    button.disabled = true;
+    button.textContent = "Looking up…";
+    try {
+      const data = await api(`/settings/procurement/microsoft-id?email=${encodeURIComponent(email)}`);
+      input.value = data.microsoftId || "";
+      el("settingsStatus").textContent = `Microsoft ID for ${email} found in ${data.tenant}. Click Save settings to apply.`;
+    } catch (error) {
+      el("settingsStatus").textContent = parseApiError(error);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Look up";
+    }
+  });
 }
 
 function splitList(value) {
@@ -3362,6 +3611,7 @@ function fillSettingsForm(values = {}) {
   el("settingHr").value = joinList(access.hr);
   el("settingLicenseTo").value = joinList(mail.licenseRequest?.to);
   el("settingLicenseCc").value = joinList(mail.licenseRequest?.cc);
+  el("settingAssetsEnabled").checked = Boolean(mail.assetsRequest?.enabled);
   el("settingAssetsTo").value = joinList(mail.assetsRequest?.to);
   el("settingAssetsCc").value = joinList(mail.assetsRequest?.cc);
   el("settingSnipeitEnabled").checked = Boolean(integrations.snipeit?.enabled);
@@ -3371,6 +3621,11 @@ function fillSettingsForm(values = {}) {
   el("settingZammadDefaultCustomer").value = String(integrations.zammad?.defaultCustomer || "");
   el("settingTeamsNotificationsEnabled").checked = Boolean(integrations.teams?.enabled);
   el("settingPtoEnabled").checked = Boolean(integrations.pto?.enabled);
+  const procurement = integrations.pto?.procurement || {};
+  el("settingProcurementEnabled").checked = Boolean(procurement.enabled);
+  renderProcurementItemTypes(procurement.itemTypes || {});
+  renderProcurementRequesters(Array.isArray(procurement.requesters) ? procurement.requesters : []);
+  applyProcurementSettingsVisibility();
   el("settingReminderNotificationTo").value = joinList(reminders.notify?.to);
   el("settingOnboardingDefaultReminderDays").value = joinList(reminders.onboardingDefaultDays);
   renderCompanyMatcher(values.companies || [], values.tenants || []);
@@ -3391,7 +3646,11 @@ function readSettingsForm() {
       },
       mail: {
         licenseRequest: { to: splitList(el("settingLicenseTo").value), cc: splitList(el("settingLicenseCc").value) },
-        assetsRequest: { to: splitList(el("settingAssetsTo").value), cc: splitList(el("settingAssetsCc").value) }
+        assetsRequest: {
+          enabled: el("settingAssetsEnabled").checked,
+          to: splitList(el("settingAssetsTo").value),
+          cc: splitList(el("settingAssetsCc").value)
+        }
       },
       reminders: {
         // CC has no field in the form: keep what is stored
@@ -3409,7 +3668,21 @@ function readSettingsForm() {
           defaultCustomer: el("settingZammadDefaultCustomer").value.trim()
         },
         teams: { enabled: el("settingTeamsNotificationsEnabled").checked },
-        pto: { enabled: el("settingPtoEnabled").checked }
+        pto: {
+          enabled: el("settingPtoEnabled").checked,
+          procurement: {
+            enabled: el("settingProcurementEnabled").checked,
+            itemTypes: Object.fromEntries(
+              [...document.querySelectorAll("#procurementItemTypes .procurementItemType")].map((input) => [
+                input.dataset.asset,
+                input.value.trim().toLowerCase()
+              ])
+            ),
+            requesters: Object.entries(readProcurementRequesterInputs())
+              .filter(([, microsoftId]) => microsoftId)
+              .map(([email, microsoftId]) => ({ email, microsoftId }))
+          }
+        }
       },
       companies: companyMatcher.map((row) => ({
         key: normalizeCompanyMatcherKey(row.key),
@@ -3417,7 +3690,8 @@ function readSettingsForm() {
         domain: row.domain.trim().toLowerCase(),
         code: row.code.trim(),
         tenant: normalizeTenantKey(row.tenant),
-        groups: splitList(row.groups).map((id) => normalizeGroupId(id)).filter(Boolean)
+        groups: splitList(row.groups).map((id) => normalizeGroupId(id)).filter(Boolean),
+        procurementCompany: row.procurementCompany
       }))
     },
     _companyMatcherMeta: companyMatcher
@@ -3459,6 +3733,14 @@ function validateSettingsPayload(payload) {
   if (integrations.zammad.defaultCustomer && !isValidEmail(integrations.zammad.defaultCustomer)) {
     throw new Error("Zammad Default Customer must be a valid email address");
   }
+  const procurement = integrations.pto.procurement;
+  if (procurement.enabled && !integrations.pto.enabled) {
+    throw new Error("Enable the PTO integration before enabling PTO Procurement");
+  }
+  const badRequester = procurement.requesters.find((row) => !GUID_PATTERN.test(row.microsoftId));
+  if (badRequester) {
+    throw new Error(`Microsoft ID for ${badRequester.email} must be a GUID (use Look up)`);
+  }
 
   const entries = payload._companyMatcherMeta || [];
   const tenants = Array.isArray(state.settings?.tenants) ? state.settings.tenants : [];
@@ -3479,14 +3761,17 @@ async function loadSettings() {
   return state.settings;
 }
 
-async function loadZammadAvailability() {
+// Startup: read the feature flags the task screen depends on (Zammad, assets email, PTO Procurement)
+async function loadFeatureFlags() {
   try {
     const data = await api("/settings");
-    state.zammadEnabled = Boolean(data?.settings?.integrations?.zammad?.enabled);
+    state.settingsOptions = data?.options || state.settingsOptions;
+    applyFeatureFlags(data?.settings || {});
   } catch (error) {
-    state.zammadEnabled = false;
+    applyFeatureFlags({});
   }
   applyZammadUiVisibility();
+  applyEquipmentUiVisibility();
 }
 
 function openSettingsModal() {
@@ -3520,6 +3805,7 @@ async function saveSettings() {
   applySettingsResponse(response);
   fillSettingsForm(state.settings);
   applyZammadUiVisibility();
+  applyEquipmentUiVisibility();
   loadPtoMeta().catch(() => {});
   await loadSnipeitConfig();
   if (!state.snipeitConfig.enabled) {
@@ -3733,6 +4019,8 @@ async function deleteTask() {
 
 function setupActions() {
   setupRequiredFieldReset();
+  setupProcurementSettings();
+  setupProcurementOrders();
   setupDatePicker(el("offboardingDateInput"));
   setupDatePicker(el("startDate"));
   setupDatePicker(el("leaveDate"));

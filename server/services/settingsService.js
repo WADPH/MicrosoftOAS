@@ -118,12 +118,20 @@ function clone(value) {
 // Shape
 // ---------------------------------------------------------------------------
 
+// Equipment checkboxes on an onboarding task; each one becomes a separate procurement order
+const ASSET_KEYS = ["laptop", "monitor", "keyboard", "mouse", "headphones"];
+
+function defaultItemTypes() {
+  return Object.fromEntries(ASSET_KEYS.map((key) => [key, key]));
+}
+
 function defaultSettings() {
   return {
     access: { admins: [], spectators: [], hr: [] },
     mail: {
       licenseRequest: { to: [], cc: [] },
-      assetsRequest: { to: [], cc: [] }
+      // Equipment request email on approve; off by default
+      assetsRequest: { enabled: false, to: [], cc: [] }
     },
     reminders: {
       notify: { to: [], cc: [] },
@@ -133,7 +141,17 @@ function defaultSettings() {
       snipeit: { enabled: false, laptopPrefix: "PC-", monitorPrefix: "MN-" },
       zammad: { enabled: false, defaultCustomer: "" },
       teams: { enabled: false },
-      pto: { enabled: false }
+      pto: {
+        enabled: false,
+        // Workflow IT orders (POST /api/procurement/external/orders), one order per selected equipment item
+        procurement: {
+          enabled: false,
+          // OAS equipment key -> Workflow item type key (GET /api/procurement/external/item-types)
+          itemTypes: defaultItemTypes(),
+          // Admin email -> Microsoft (Entra object) ID sent as requesterMicrosoftId
+          requesters: []
+        }
+      }
     },
     companies: []
   };
@@ -143,6 +161,12 @@ function normalizeRecipients(value) {
   return { to: toEmailList(value?.to), cc: toEmailList(value?.cc) };
 }
 
+// HCM company name sent to Workflow as newEmployeeCompany. Free text on purpose: the list of valid
+// names belongs to Workflow, which rejects unknown values with an error listing the valid ones.
+function normalizeProcurementCompany(row) {
+  return String(row.procurementCompany || "").trim().toUpperCase();
+}
+
 function normalizeCompany(row = {}) {
   return {
     key: normalizeMatcherKey(row.key),
@@ -150,8 +174,25 @@ function normalizeCompany(row = {}) {
     domain: String(row.domain || "").trim().toLowerCase(),
     code: String(row.code || "").trim().toUpperCase(),
     tenant: normalizeTenantKey(row.tenant),
-    groups: [...new Set(toList(row.groups))]
+    groups: [...new Set(toList(row.groups))],
+    procurementCompany: normalizeProcurementCompany(row)
   };
+}
+
+function normalizeProcurement(value = {}) {
+  const source = isPlainObject(value) ? value : {};
+  const rawItemTypes = isPlainObject(source.itemTypes) ? source.itemTypes : defaultItemTypes();
+  const itemTypes = Object.fromEntries(
+    ASSET_KEYS.map((key) => [key, String(rawItemTypes[key] ?? "").trim().toLowerCase()])
+  );
+  const seen = new Set();
+  const requesters = (Array.isArray(source.requesters) ? source.requesters : [])
+    .map((row) => ({
+      email: String(row?.email || "").trim().toLowerCase(),
+      microsoftId: String(row?.microsoftId || "").trim().toLowerCase()
+    }))
+    .filter((row) => row.email && row.microsoftId && !seen.has(row.email) && seen.add(row.email));
+  return { enabled: toBool(source.enabled, false), itemTypes, requesters };
 }
 
 // Lenient: coerces whatever is on disk (or in a request) into the full typed shape, filling defaults.
@@ -173,7 +214,10 @@ function normalizeSettings(raw = {}) {
     },
     mail: {
       licenseRequest: normalizeRecipients(mail.licenseRequest),
-      assetsRequest: normalizeRecipients(mail.assetsRequest)
+      assetsRequest: {
+        enabled: toBool(mail.assetsRequest?.enabled, base.mail.assetsRequest.enabled),
+        ...normalizeRecipients(mail.assetsRequest)
+      }
     },
     reminders: {
       notify: normalizeRecipients(reminders.notify),
@@ -190,7 +234,10 @@ function normalizeSettings(raw = {}) {
         defaultCustomer: String(zammad.defaultCustomer || "").trim().toLowerCase()
       },
       teams: { enabled: toBool(integrations.teams?.enabled, base.integrations.teams.enabled) },
-      pto: { enabled: toBool(integrations.pto?.enabled, base.integrations.pto.enabled) }
+      pto: {
+        enabled: toBool(integrations.pto?.enabled, base.integrations.pto.enabled),
+        procurement: normalizeProcurement(integrations.pto?.procurement)
+      }
     },
     companies: Array.isArray(source.companies) ? source.companies.map((row) => normalizeCompany(row)) : []
   };
@@ -241,7 +288,28 @@ function validateCompanies(companies, tenants) {
     if (!tenantSet.has(row.tenant)) throw httpError(400, `${label}: tenant must be one of TENANTS (${tenants.join(", ")})`);
     const badGroup = row.groups.find((id) => !isValidGroupId(id));
     if (badGroup) throw httpError(400, `${label}: invalid group id ${badGroup}`);
+    if (row.procurementCompany.length > 200) {
+      throw httpError(400, `${label}: procurement company must be at most 200 characters`);
+    }
   });
+}
+
+function validateProcurement(pto) {
+  const procurement = pto.procurement;
+  if (procurement.enabled && !pto.enabled) {
+    throw httpError(400, "Enable the PTO integration before enabling PTO Procurement");
+  }
+  for (const [asset, itemType] of Object.entries(procurement.itemTypes)) {
+    if (itemType && !/^[a-z0-9._-]{1,100}$/.test(itemType)) {
+      throw httpError(400, `Procurement item type for ${asset} is not a valid key: ${itemType}`);
+    }
+  }
+  for (const row of procurement.requesters) {
+    if (!isValidEmail(row.email)) throw httpError(400, `Procurement requester has an invalid email: ${row.email}`);
+    if (!isValidGroupId(row.microsoftId) || row.microsoftId.length > 100) {
+      throw httpError(400, `Microsoft ID for ${row.email} must be an Entra object ID (GUID)`);
+    }
+  }
 }
 
 function validateSettings(next, previous, { userEmail = "" } = {}) {
@@ -287,6 +355,7 @@ function validateSettings(next, previous, { userEmail = "" } = {}) {
   if (pto.enabled && !prev.pto.enabled && !env.ptoConfigured) {
     throw httpError(400, "Set PTO_API_URL and PTO_API_SCOPE in .env before enabling PTO");
   }
+  validateProcurement(pto);
 
   validateCompanies(next.companies, env.tenants);
 }
@@ -444,7 +513,8 @@ function getSettingsForUi() {
     updatedAt: doc.updatedAt,
     updatedBy: doc.updatedBy,
     settings: stripMeta(doc),
-    environment: getEnvironmentStatus()
+    environment: getEnvironmentStatus(),
+    options: { assetKeys: ASSET_KEYS }
   };
 }
 
@@ -520,5 +590,6 @@ module.exports = {
   updateSettings,
   getEnvironmentStatus,
   normalizeSettings,
-  importFromEnv
+  importFromEnv,
+  ASSET_KEYS
 };

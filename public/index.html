@@ -501,7 +501,7 @@
                   <section class="formSection">
                     <div class="formSectionHead">
                       <h3>Order from procurement</h3>
-                      <p class="metaSmall">One request email is sent for everything selected</p>
+                      <p id="equipmentOrderHint" class="metaSmall">Ordered on approve</p>
                     </div>
                     <div class="formSectionBody">
                       <div class="assets">
@@ -510,6 +510,21 @@
                         <label class="checkTile"><input id="assetKeyboard" type="checkbox" /><span class="checkMark" aria-hidden="true"></span><span class="checkText">Keyboard</span></label>
                         <label class="checkTile"><input id="assetMouse" type="checkbox" /><span class="checkMark" aria-hidden="true"></span><span class="checkText">Mouse</span></label>
                         <label class="checkTile"><input id="assetHeadphones" type="checkbox" /><span class="checkMark" aria-hidden="true"></span><span class="checkText">Headphones</span></label>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section id="procurementOrdersSection" class="formSection hidden">
+                    <div class="formSectionHead">
+                      <h3>Workflow orders</h3>
+                      <p class="metaSmall">One order per item, created on approve. Status is checked every few hours.</p>
+                    </div>
+                    <div class="formSectionBody">
+                      <div id="procurementOrdersList" class="procurementOrdersList"></div>
+                      <div class="procurementOrdersActions">
+                        <button id="createProcurementOrdersBtn" type="button" class="ghost small">Create missing orders</button>
+                        <button id="refreshProcurementOrdersBtn" type="button" class="ghost small">Refresh status</button>
+                        <span id="procurementOrdersStatus" class="metaSmall" aria-live="polite"></span>
                       </div>
                     </div>
                   </section>
@@ -869,6 +884,14 @@
           </div>
           <div class="settingsSubsection">
             <h4>Assets</h4>
+            <div class="field fieldSwitch">
+              <label class="switch">
+                <input id="settingAssetsEnabled" type="checkbox" />
+                <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
+                <span class="switchText">Send an equipment request email on approve</span>
+              </label>
+            </div>
+            <p class="metaSmall">Off by default. When off, no equipment emails are sent and the email block is hidden on tasks.</p>
             <div class="grid2">
               <div class="field">
                 <label for="settingAssetsTo">Request to</label>
@@ -972,6 +995,32 @@
           <div class="settingsRestricted">
             <div class="restrictedTitle">PTO API (<code>PTO_API_URL</code>, <code>PTO_API_SCOPE</code>, <code>PTO_TENANT</code>)</div>
             <p class="metaSmall" data-env-status="ptoConfigured">Configured in <code>.env</code></p>
+          </div>
+
+          <div class="settingsSubsection">
+            <h4>Procurement</h4>
+            <p class="metaSmall">On approve, create one Workflow IT order per selected equipment item (laptop, monitor, ...) and track its status. Uses the same PTO API and app registration; the app needs the <code>ProcurementOrders.ReadWrite</code> permission. Production only.</p>
+            <div class="field fieldSwitch">
+              <label class="switch">
+                <input id="settingProcurementEnabled" type="checkbox" />
+                <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
+                <span class="switchText">Enable PTO Procurement</span>
+              </label>
+            </div>
+            <div id="procurementSettingsBody" class="hidden">
+              <div class="settingsSectionRow">
+                <h4>Item types</h4>
+                <button id="loadProcurementItemTypesBtn" type="button" class="ghost small">Load from Workflow</button>
+              </div>
+              <p class="metaSmall">Workflow item key for each equipment checkbox. Leave empty to never order that item. <span id="procurementItemTypesStatus"></span></p>
+              <div id="procurementItemTypes" class="grid2"></div>
+              <datalist id="procurementItemTypeOptions"></datalist>
+
+              <h4>Requesters</h4>
+              <p class="metaSmall">Orders are sent on behalf of the admin who approves the task (requester). Each admin needs their Microsoft (Entra object) ID; "Look up" finds it in the PTO tenant. The requester must be in an IT flow team in Workflow.</p>
+              <div id="procurementRequesters" class="procurementRequesters"></div>
+              <p class="metaSmall">Company: set <strong>Procurement company</strong> on each company in the Company matcher below.</p>
+            </div>
           </div>
         </div>
 
