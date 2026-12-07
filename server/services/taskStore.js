@@ -153,6 +153,7 @@ function normalizeProcurementOrder(order = {}) {
   return {
     asset: text(order.asset).toLowerCase(),
     itemType: text(order.itemType).toLowerCase(),
+    itemDetails: text(order.itemDetails),
     externalReference: text(order.externalReference),
     requestId: Number.isFinite(requestId) && requestId > 0 ? requestId : null,
     title: text(order.title),
@@ -230,6 +231,8 @@ function normalizeTask(task = {}) {
           }))
           .filter((group) => group.id)
       : [],
+    // Optional comment sent with every Workflow (PTO) Procurement order (API limit 2000)
+    procurementComment: String(task.procurementComment ?? "").trim().slice(0, 2000),
     // Workflow (PTO) Procurement orders, one per ordered equipment item
     procurementOrders: Array.isArray(task.procurementOrders)
       ? task.procurementOrders

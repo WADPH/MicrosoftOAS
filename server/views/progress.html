@@ -44,23 +44,28 @@
           <h1>Onboarding progress</h1>
           <p class="meta">Where each new employee is in the process</p>
         </div>
-        <div class="assetStatusLegend">
-          <span class="legendTitle">Assets</span>
+        <!-- Shown only when PTO Procurement is on; statuses come from Workflow -->
+        <div id="assetStatusLegend" class="assetStatusLegend hidden">
+          <span class="legendTitle">Equipment orders</span>
           <div class="legendItems">
             <div class="legendItem">
+              <span class="legendDot notOrdered"></span>
+              <span class="legendLabel">Not ordered</span>
+            </div>
+            <div class="legendItem">
               <span class="legendDot pending"></span>
-              <span class="legendLabel">Pending</span>
+              <span class="legendLabel">In progress</span>
             </div>
             <div class="legendItem">
               <span class="legendDot delivered"></span>
-              <span class="legendLabel">Delivered</span>
+              <span class="legendLabel">Closed</span>
+            </div>
+            <div class="legendItem">
+              <span class="legendDot failed"></span>
+              <span class="legendLabel">Error</span>
             </div>
           </div>
         </div>
-      </div>
-
-      <div id="editableNotice" class="legendNote hidden">
-        Click an asset to toggle its delivery status.
       </div>
 
       <div id="progressList" class="progressList" aria-busy="true">

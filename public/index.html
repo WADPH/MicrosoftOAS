@@ -511,6 +511,11 @@
                         <label class="checkTile"><input id="assetMouse" type="checkbox" /><span class="checkMark" aria-hidden="true"></span><span class="checkText">Mouse</span></label>
                         <label class="checkTile"><input id="assetHeadphones" type="checkbox" /><span class="checkMark" aria-hidden="true"></span><span class="checkText">Headphones</span></label>
                       </div>
+                      <!-- Shown only with PTO Procurement on; sent as "comment" with every Workflow order -->
+                      <div id="procurementCommentField" class="field hidden">
+                        <label for="procurementComment">Comment <span class="metaSmall">(optional, sent to Workflow with each order)</span></label>
+                        <textarea id="procurementComment" rows="3" maxlength="2000" placeholder="e.g. 16 GB RAM, US keyboard layout"></textarea>
+                      </div>
                     </div>
                   </section>
 

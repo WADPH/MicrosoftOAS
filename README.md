@@ -426,7 +426,10 @@ POST /auth/logout            # Logout
 ```http
 GET /progress                # Read-only progress page (admin + spectator + hr)
 GET /progress/tasks          # Onboarding tasks feed for progress page
+GET /progress/user-role      # Viewer role + whether PTO Procurement is on
 ```
+
+The page shows each task's onboarding stage. With **PTO Procurement** on, it also shows every selected equipment item with its Workflow order status (not ordered / in progress with the current stage / closed / error), read from the orders OAS polls. Nothing on the page is editable. With Procurement off, equipment is not shown. (The old manually toggled "pending/delivered" asset statuses and `server/db/asset_statuses.json` are no longer used; the file can be deleted.)
 
 ### HR Self-Service Page
 
@@ -486,13 +489,15 @@ Creates standard IT orders for a new employee in Workflow (Procurement) and read
 - On approve, OAS creates **one order per selected item** (a laptop and a monitor are two orders). Each order has its own reference `OAS-<taskId>-<item>`; sending the same reference again returns the existing order, so approving again or pressing **Create missing orders** never creates duplicates.
 - The order is sent on behalf of the **admin who approves** (the requester). The requester sees the request, gets its emails and can cancel it, and must be an active member of a team in the IT flow.
 - The new employee is sent as text: name, position, start date. The company is sent as the HCM name set on the task's company (`procurementCompany`); that company's director approves the order.
+- **Item details**: when several checkboxes map to one shared Workflow item type (e.g. keyboard, mouse and headphones all mapped to `peripheral`), each order also sends `itemDetails` with the exact item ("Keyboard", "Mouse", "Headphones"). It is left out when the item type already names the item (laptop → `laptop`).
+- **Comment** (optional, up to 2000 characters): the **Comment** field on the task's Equipment tab is sent as `comment` with every order of that task. It is shown only while Procurement is on.
 - Status is polled: on startup and then every 4 hours for every open order, until it is `Closed`. **Refresh status** on the task checks immediately. Stage changes are written to the task's execution log. `Closed` alone does not say delivered or cancelled — the stage name does, so it is shown as text.
 - Errors (missing Microsoft ID, unknown item type, company not mapped, requester not in the IT flow, ...) are shown on the order and fail the approve step `procurement`; fix the cause and press **Create missing orders**.
 
 **Setup**
 1. The Workflow team grants the `ProcurementOrders.ReadWrite` application permission (admin consent) to the same app registration OAS uses for PTO. Nothing changes in `.env`: the API is on the same host (`PTO_API_URL`, base path `/api/procurement/external`), with the same token and `PTO_API_SCOPE`. OAS drops its cached token and retries once on 401/403, so a token issued before the grant is replaced automatically.
 2. **Settings → PTO**: the PTO integration must be on; switch **Procurement** on.
-3. **Item types**: press **Load from Workflow** and set the Workflow item key for each equipment checkbox (empty = never ordered).
+3. **Item types**: press **Load from Workflow** and set the Workflow item key for each equipment checkbox (empty = never ordered). Peripherals usually share one key; OAS then adds `itemDetails` itself.
 4. **Requesters**: for every admin who approves tasks, press **Look up** (finds the Entra object ID in the PTO tenant) or paste the Microsoft ID.
 5. **Company matcher**: set **Procurement company** on each company to its HCM company name, as agreed with the Workflow team (case is ignored).
 6. The API runs on production only (other environments answer 503) and there is no test environment: agree a first real order with the Workflow team as the end-to-end test.

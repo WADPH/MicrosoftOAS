@@ -14,20 +14,17 @@ const hrRouter = require("./routes/hr");
 const externalRouter = require("./routes/external");
 const requireAuth = require("./middleware/requireAuth");
 const requireApiClient = require("./middleware/requireApiClient");
-const { requireMainAccess, requireProgressAccess, requireProgressEditAccess, requireHrAccess } = require("./middleware/requireAuth");
+const { requireMainAccess, requireProgressAccess, requireHrAccess } = require("./middleware/requireAuth");
 const { startSnipeitAssignWorker, processPendingAssignTasks } = require("./services/snipeitAssignWorker");
 const { startReminderWorker, processDueReminders } = require("./services/reminderWorker");
 const { startObjectIdLookupWorker, processPendingLookups } = require("./services/objectIdLookupWorker");
-const { startProcurementWorker, pollOpenOrders } = require("./services/procurement.service");
+const {
+  startProcurementWorker,
+  pollOpenOrders,
+  isEnabled: isProcurementEnabled
+} = require("./services/procurement.service");
 const csrfProtection = require("./middleware/csrfProtection");
 const { getTasksByType, toPublicTask } = require("./services/taskStore");
-const {
-  getTaskAssetStatuses,
-  getAssetStatusesForTasks,
-  getAssetStatus,
-  setAssetStatus,
-  toggleAssetStatus
-} = require("./services/assetStatusStore");
 
 const { initSettings } = require("./services/settingsService");
 
@@ -115,75 +112,15 @@ app.get("/progress", requireAuth, requireProgressAccess, (req, res) => {
   res.sendFile(path.join(__dirname, "views", "progress.html"));
 });
 
+// Page config: role + whether equipment orders are shown (only with PTO Procurement on;
+// statuses come from Workflow via task.procurementOrders, there is no manual status anymore)
 app.get("/progress/user-role", requireAuth, requireProgressAccess, (req, res) => {
   const role = String(req.user?.role || "").trim().toLowerCase();
-  res.json({ ok: true, role: role || "spectator" });
+  res.json({ ok: true, role: role || "spectator", procurementEnabled: isProcurementEnabled() });
 });
 
 app.get("/progress/tasks", requireAuth, requireProgressAccess, (req, res) => {
   res.json(getTasksByType("onboarding"));
-});
-
-// Asset status endpoints - read access for both admin and spectator
-// Batch: statuses for every onboarding task in one request (one store read)
-app.get("/progress/assets/statuses", requireAuth, requireProgressAccess, (req, res) => {
-  const taskIds = getTasksByType("onboarding").map((task) => String(task?.id || "").trim());
-  res.json({ ok: true, statuses: getAssetStatusesForTasks(taskIds) });
-});
-
-app.get("/progress/assets/:taskId/statuses", requireAuth, requireProgressAccess, (req, res) => {
-  const taskId = String(req.params.taskId || "").trim();
-  if (!taskId) {
-    return res.status(400).json({ ok: false, error: "Missing taskId" });
-  }
-  const statuses = getTaskAssetStatuses(taskId);
-  res.json({ ok: true, statuses });
-});
-
-app.get("/progress/assets/:taskId/:assetName/status", requireAuth, requireProgressAccess, (req, res) => {
-  const taskId = String(req.params.taskId || "").trim();
-  const assetName = String(req.params.assetName || "").trim();
-  
-  if (!taskId || !assetName) {
-    return res.status(400).json({ ok: false, error: "Missing taskId or assetName" });
-  }
-
-  const status = getAssetStatus(taskId, assetName);
-  res.json({ ok: true, status });
-});
-
-// Asset status modification endpoints - write access only for admin
-app.put("/progress/assets/:taskId/:assetName/status", requireAuth, requireProgressEditAccess, (req, res) => {
-  const taskId = String(req.params.taskId || "").trim();
-  const assetName = String(req.params.assetName || "").trim();
-  const { status } = req.body || {};
-
-  if (!taskId || !assetName || !status) {
-    return res.status(400).json({ ok: false, error: "Missing taskId, assetName, or status" });
-  }
-
-  try {
-    const newStatus = setAssetStatus(taskId, assetName, status);
-    res.json({ ok: true, status: newStatus });
-  } catch (error) {
-    res.status(400).json({ ok: false, error: error.message });
-  }
-});
-
-app.post("/progress/assets/:taskId/:assetName/toggle", requireAuth, requireProgressEditAccess, (req, res) => {
-  const taskId = String(req.params.taskId || "").trim();
-  const assetName = String(req.params.assetName || "").trim();
-
-  if (!taskId || !assetName) {
-    return res.status(400).json({ ok: false, error: "Missing taskId or assetName" });
-  }
-
-  try {
-    const newStatus = toggleAssetStatus(taskId, assetName);
-    res.json({ ok: true, status: newStatus });
-  } catch (error) {
-    res.status(400).json({ ok: false, error: error.message });
-  }
 });
 
 app.use(express.static(path.join(__dirname, "..", "public")));

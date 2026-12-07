@@ -9,6 +9,8 @@
 // Rules from the Workflow team:
 // - one equipment item = one order, each with its own externalReference (OAS-<taskId>-<item>);
 //   re-sending a reference returns the existing order, so retries never create duplicates
+// - itemDetails (optional, <=200) names the exact item when the item type is shared (peripherals)
+// - comment (optional, <=2000) = the task's "Comment for procurement"
 // - requesterMicrosoftId = Entra object ID of the admin who sends the order (Settings -> PTO -> Procurement)
 // - newEmployeeCompany = HCM company name, set per company in Settings (Workflow validates the value)
 // - status is polled by OAS (Workflow never calls back); polling stops once status is "Closed"
@@ -60,6 +62,13 @@ function buildExternalReference(taskId, asset) {
   return `OAS-${taskId}-${asset}`.slice(0, 100);
 }
 
+// itemDetails says exactly what is ordered when the Workflow item type is shared (e.g. keyboard,
+// mouse and headphones all mapped to one "peripheral" type). Left out when the type already says it.
+function buildItemDetails(asset, itemType) {
+  if (!itemType || itemType === asset) return "";
+  return (ASSET_LABELS[asset] || asset).slice(0, 200);
+}
+
 // ---------------------------------------------------------------------------
 // API calls
 // ---------------------------------------------------------------------------
@@ -94,6 +103,7 @@ function orderFromApi(data = {}, base = {}) {
     requestedBy: String(data.requestedBy ?? base.requestedBy ?? ""),
     company: String(data.company ?? base.company ?? ""),
     itemType: String(data.itemType ?? base.itemType ?? ""),
+    itemDetails: String(data.itemDetails ?? base.itemDetails ?? ""),
     quantity: data.quantity ?? base.quantity ?? 1,
     status: String(data.status ?? base.status ?? ""),
     stage: String(data.stage ?? base.stage ?? ""),
@@ -162,6 +172,8 @@ async function createOrdersForTask(taskId, { requesterEmail = "" } = {}) {
   const name = text(task.fullName);
   if (!name) throw httpError(400, "The task has no employee name");
 
+  // Optional free text from the task's Equipment tab, sent with every item's order
+  const comment = text(task.procurementComment).slice(0, 2000);
   const orders = [...(task.procurementOrders || [])];
   const result = { created: 0, existing: 0, failed: [] };
 
@@ -177,6 +189,7 @@ async function createOrdersForTask(taskId, { requesterEmail = "" } = {}) {
     const base = {
       asset,
       itemType,
+      itemDetails: buildItemDetails(asset, itemType),
       externalReference: current?.externalReference || buildExternalReference(task.id, asset)
     };
     let next;
@@ -188,12 +201,13 @@ async function createOrdersForTask(taskId, { requesterEmail = "" } = {}) {
         externalReference: base.externalReference,
         requesterMicrosoftId: requester.microsoftId,
         itemType,
+        itemDetails: base.itemDetails || undefined,
         quantity: 1,
         newEmployeeName: name.slice(0, 150),
         newEmployeeCompany: procurementCompany,
         newEmployeePosition: text(task.position).slice(0, 200) || undefined,
         startDate: ISO_DATE.test(startDate) ? startDate : undefined,
-        comment: `Requested from OAS onboarding (task ${task.id})`
+        comment: comment || undefined
       };
       try {
         const { status, data } = await ptoRequest("POST", `${BASE_PATH}/orders`, body);

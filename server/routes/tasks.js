@@ -514,13 +514,14 @@ router.patch("/:id", async (req, res) => {
     "entraGroups",
     "isResident",
     "fullNameAzerbaijani",
-    "leaveDate"
+    "leaveDate",
+    "procurementComment"
   ];
   const updates = {};
 
   for (const key of allowedKeys) {
     if (Object.prototype.hasOwnProperty.call(payload, key)) {
-      if (key === "userTempPass" || key === "errorMessage" || key === "note") {
+      if (key === "userTempPass" || key === "errorMessage" || key === "note" || key === "procurementComment") {
         updates[key] = String(payload[key] || "").trim();
       } else {
         updates[key] = payload[key];

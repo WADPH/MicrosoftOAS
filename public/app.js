@@ -2161,8 +2161,18 @@ function applyEquipmentUiVisibility() {
       ? `On approve, ${ways.join(" and ")}`
       : "Ordering is off: no email or Workflow order is sent (see Settings)";
   }
+  applyProcurementCommentVisibility();
   renderProcurementOrders(getCurrentTask());
   if (getCurrentTask()) refreshMailVisibilityAndPreview();
+}
+
+// The comment goes only to Workflow orders; stays visible if a task already has one
+function applyProcurementCommentVisibility() {
+  const comment = el("procurementComment");
+  el("procurementCommentField")?.classList.toggle(
+    "hidden",
+    !state.procurementEnabled && !String(comment?.value || "").trim()
+  );
 }
 
 function formatOrderTime(value) {
@@ -2330,6 +2340,7 @@ function selectTask(id) {
   setCheckbox("assetMouse", task.assets?.mouse);
   setCheckbox("assetHeadphones", task.assets?.headphones);
   setCheckbox("assetMonitor", task.assets?.monitor);
+  setInputValue("procurementComment", task.procurementComment || "");
 
   fillRecipients("licenseTo", task.licenseMail?.to);
   fillRecipients("licenseCc", task.licenseMail?.cc);
@@ -2355,6 +2366,7 @@ function selectTask(id) {
   // Display execution logs
   displayOnboardingLogs(task);
   renderProcurementOrders(task);
+  applyProcurementCommentVisibility();
   loadTaskBackgroundJobs().catch(() => {});
 }
 
@@ -3863,6 +3875,7 @@ function buildPatchPayload() {
       headphones: el("assetHeadphones").checked,
       monitor: el("assetMonitor").checked
     },
+    procurementComment: String(el("procurementComment")?.value || "").trim(),
     licenseMail: {
       to: parseRecipients(el("licenseTo").value),
       cc: parseRecipients(el("licenseCc").value),

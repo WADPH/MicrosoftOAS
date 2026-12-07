@@ -2963,8 +2963,10 @@ body[data-theme="light"] .logoDark { display: none !important; }
   flex: none;
 }
 
+.legendDot.notOrdered { background: var(--text-3); }
 .legendDot.pending { background: var(--warning-fg); }
 .legendDot.delivered { background: var(--success-fg); }
+.legendDot.failed { background: var(--danger-fg); }
 
 .legendLabel {
   color: var(--text-2);
@@ -3181,17 +3183,21 @@ body[data-theme="light"] .logoDark { display: none !important; }
   border-color: var(--success-border);
 }
 
-.assetStatusPill.clickable {
-  cursor: pointer;
+.assetStatusPill.notOrdered {
+  color: var(--text-3);
+  background: var(--surface);
+  border-color: var(--border);
 }
 
-.assetStatusPill.clickable:hover {
-  border-color: currentColor;
+.assetStatusPill.failed {
+  color: var(--danger-fg);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
 }
 
-.assetStatusPill.updating {
-  opacity: 0.6;
-  cursor: wait;
+.assetStatusStage {
+  font-weight: 400;
+  opacity: 0.85;
 }
 
 .progressList > .managerEmpty {

@@ -1,15 +1,18 @@
 const PROGRESS_STEPS = ["Created", "Licensing", "Provisioned", "Completed"];
 
-const ASSET_STATUS = {
-  PENDING: "pending",
-  DELIVERED: "delivered"
+const ASSET_LABELS = {
+  laptop: "Laptop",
+  monitor: "Monitor",
+  keyboard: "Keyboard",
+  mouse: "Mouse",
+  headphones: "Headphones"
 };
 
 const state = {
   tasks: [],
-  assetStatuses: {}, // Map of taskId -> { assetName -> status }
   userRole: null, // 'admin' or 'spectator'
-  rolePromise: null,
+  // Equipment orders are shown only with PTO Procurement on; their status is read from Workflow
+  procurementEnabled: false,
   isLoading: false
 };
 
@@ -59,20 +62,37 @@ function stageDescription(stage) {
   return "Employee is onboarded and actively working.";
 }
 
-function orderedAssets(task) {
+function selectedAssets(task) {
   const assets = task?.assets || {};
-  const labels = {
-    laptop: "Laptop",
-    keyboard: "Keyboard",
-    mouse: "Mouse",
-    headphones: "Headphones",
-    monitor: "Monitor"
-  };
-  return Object.keys(labels).filter((key) => Boolean(assets[key])).map((key) => labels[key]);
+  return Object.keys(ASSET_LABELS).filter((key) => Boolean(assets[key]));
 }
 
 function esc(value) {
-  return String(value || "").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+// Read-only view of one item's Workflow order (task.procurementOrders, refreshed by the server)
+function describeAssetOrder(task, asset) {
+  const order = (task.procurementOrders || []).find((row) => row.asset === asset);
+  const label = ASSET_LABELS[asset] || asset;
+  if (!order || (!order.requestId && !order.error)) {
+    return { label, css: "notOrdered", stage: "", title: "Not ordered in Workflow yet" };
+  }
+  if (!order.requestId) {
+    return { label, css: "failed", stage: "Error", title: order.error };
+  }
+  const closed = String(order.status || "").trim().toLowerCase() === "closed";
+  const stage = closed ? "Closed" : order.stage || order.status || "Open";
+  const parts = [`Request #${order.requestId}`, `Status: ${order.status || "-"}`];
+  if (order.stage) parts.push(`Stage: ${order.stage}`);
+  if (order.stageTeam) parts.push(`Team: ${order.stageTeam}`);
+  if (order.lastCheckedAt) parts.push(`Checked: ${new Date(order.lastCheckedAt).toLocaleString()}`);
+  if (order.error) parts.push(`Last check failed: ${order.error}`);
+  return { label, css: closed ? "delivered" : "pending", stage, title: parts.join("\n") };
 }
 
 function renderRoadmap(stage) {
@@ -101,7 +121,7 @@ function renderTasks(tasks) {
 
   const rows = tasks.map((task) => {
     const stage = mapStatusToStage(task.status);
-    const assets = orderedAssets(task);
+    const assets = state.procurementEnabled ? selectedAssets(task) : [];
     const employeeLabel = `${task.fullName || "Employee"}${task.email ? ` · ${task.email}` : ""}`;
     const taskId = String(task.id || "").trim();
     const isDefaultOpen = stage !== "Completed";
@@ -112,21 +132,12 @@ function renderTasks(tasks) {
     
     const assetsHtml = assets.length > 0
       ? `<div class="progressAssetsWrap">
-          <div class="metaSmall">Ordered assets (requested from procurement):</div>
+          <div class="metaSmall">Equipment orders (status from Workflow Procurement):</div>
           <div class="progressAssetsList">
             ${assets.map((asset) => {
-              const status = getAssetStatusForTask(taskId, asset);
-              const statusClass = status === ASSET_STATUS.DELIVERED ? "delivered" : "pending";
-              const isClickable = state.userRole === "admin" ? "clickable" : "";
-              const title = state.userRole === "admin" 
-                ? `Click to toggle status (currently ${status})`
-                : `Status: ${status}`;
-              return `<span 
-                class="assetPill assetStatusPill ${statusClass} ${isClickable}" 
-                data-task-id="${esc(taskId)}"
-                data-asset-name="${esc(asset)}"
-                title="${title}"
-              >${esc(asset)}</span>`;
+              const view = describeAssetOrder(task, asset);
+              const stage = view.stage ? ` <span class="assetStatusStage">· ${esc(view.stage)}</span>` : "";
+              return `<span class="assetPill assetStatusPill ${view.css}" title="${esc(view.title)}">${esc(view.label)}${stage}</span>`;
             }).join("")}
           </div>
         </div>`
@@ -147,19 +158,6 @@ function renderTasks(tasks) {
     `;
   });
   list.innerHTML = rows.join("");
-  
-  // Attach event listeners to asset pills if user is admin
-  if (state.userRole === "admin") {
-    const assetPills = list.querySelectorAll(".assetStatusPill.clickable");
-    assetPills.forEach((pill) => {
-      pill.addEventListener("click", handleAssetPillClick);
-    });
-  }
-}
-
-function getAssetStatusForTask(taskId, assetName) {
-  const taskStatuses = state.assetStatuses[taskId] || {};
-  return taskStatuses[assetName] || ASSET_STATUS.PENDING;
 }
 
 async function api(path, options = {}) {
@@ -177,108 +175,29 @@ async function api(path, options = {}) {
   return response.json();
 }
 
-async function loadAssetStatuses(taskId) {
-  try {
-    const result = await api(`/progress/assets/${encodeURIComponent(taskId)}/statuses`);
-    if (result.ok && result.statuses) {
-      state.assetStatuses[taskId] = result.statuses;
-    }
-  } catch (error) {
-    console.error("Failed to load asset statuses:", error.message);
-  }
-}
-
-// One request for every task's statuses; null if the endpoint is unavailable
-async function fetchAllAssetStatuses() {
-  try {
-    const result = await api("/progress/assets/statuses");
-    return result.ok && result.statuses ? result.statuses : null;
-  } catch (error) {
-    console.error("Failed to load asset statuses in batch:", error.message);
-    return null;
-  }
-}
-
-async function loadAllAssetStatuses(tasks) {
-  const promises = tasks.map((task) => loadAssetStatuses(String(task.id || "").trim()));
-  await Promise.all(promises);
-}
-
-async function toggleAssetStatus(taskId, assetName) {
-  try {
-    const result = await api(
-      `/progress/assets/${encodeURIComponent(taskId)}/${encodeURIComponent(assetName)}/toggle`,
-      { method: "POST" }
-    );
-    if (result.ok) {
-      if (!state.assetStatuses[taskId]) {
-        state.assetStatuses[taskId] = {};
-      }
-      state.assetStatuses[taskId][assetName] = result.status;
-      return result.status;
-    }
-  } catch (error) {
-    console.error("Failed to toggle asset status:", error.message);
-    throw error;
-  }
-}
-
-async function handleAssetPillClick(event) {
-  const pill = event.currentTarget;
-  const taskId = String(pill.getAttribute("data-task-id") || "").trim();
-  const assetName = String(pill.getAttribute("data-asset-name") || "").trim();
-
-  if (!taskId || !assetName) return;
-
-  // Prevent double-clicking
-  if (pill.classList.contains("updating")) return;
-  pill.classList.add("updating");
-
-  try {
-    const newStatus = await toggleAssetStatus(taskId, assetName);
-    
-    // Update UI
-    const statusClass = newStatus === ASSET_STATUS.DELIVERED ? "delivered" : "pending";
-    pill.className = `assetPill assetStatusPill ${statusClass} clickable`;
-    pill.title = `Click to toggle status (currently ${newStatus})`;
-  } catch (error) {
-    alert(`Failed to update asset status: ${error.message}`);
-    pill.classList.remove("updating");
-  } finally {
-    pill.classList.remove("updating");
-  }
-}
-
 async function loadProgress() {
   if (state.isLoading) return;
   state.isLoading = true;
-  
+
   try {
-    // Tasks and asset statuses in parallel (was: tasks, then one request per task)
-    const [data, statuses] = await Promise.all([api("/progress/tasks"), fetchAllAssetStatuses()]);
+    // Config is re-read on every poll so switching PTO Procurement in Settings shows up here
+    const [data] = await Promise.all([api("/progress/tasks"), loadPageConfig().then(applyPageConfig)]);
     state.tasks = Array.isArray(data) ? data : [];
-
-    if (statuses) {
-      state.assetStatuses = statuses;
-    } else {
-      await loadAllAssetStatuses(state.tasks); // fallback: per-task requests
-    }
-
-    // The role decides whether asset pills are clickable
-    await state.rolePromise;
     renderTasks(state.tasks);
   } finally {
     state.isLoading = false;
   }
 }
 
-async function loadUserRole() {
+async function loadPageConfig() {
   try {
     const result = await api("/progress/user-role");
     state.userRole = result.role || "spectator";
+    state.procurementEnabled = Boolean(result.procurementEnabled);
   } catch (error) {
-    console.error("Failed to load user role:", error.message);
+    console.error("Failed to load page config:", error.message);
     state.userRole = "spectator";
+    state.procurementEnabled = false;
   }
 }
 
@@ -291,22 +210,13 @@ function initNavigation() {
   }
 }
 
-function updateUIBasedOnRole() {
-  const editableNotice = byId("editableNotice");
-  if (editableNotice) {
-    if (state.userRole === "admin") {
-      editableNotice.classList.remove("hidden");
-    } else {
-      editableNotice.classList.add("hidden");
-    }
-  }
+function applyPageConfig() {
+  byId("assetStatusLegend")?.classList.toggle("hidden", !state.procurementEnabled);
 }
 
 async function init() {
   initTheme();
   initNavigation();
-  // Role and data load in parallel; loadProgress waits for the role before rendering
-  state.rolePromise = loadUserRole().then(updateUIBasedOnRole);
   await loadProgress();
   setInterval(() => {
     loadProgress().catch(() => {});
