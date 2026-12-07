@@ -205,7 +205,7 @@ async function createOrdersForTask(taskId, { requesterEmail = "" } = {}) {
         quantity: 1,
         newEmployeeName: name.slice(0, 150),
         newEmployeeCompany: procurementCompany,
-        newEmployeePosition: text(task.position).slice(0, 200) || undefined,
+        // newEmployeePosition is not sent: Workflow only prints it in the description (not needed there)
         startDate: ISO_DATE.test(startDate) ? startDate : undefined,
         comment: comment || undefined
       };
