@@ -3899,7 +3899,7 @@ function buildPatchPayload() {
   if (!payload.userTempPass) {
     delete payload.userTempPass;
   }
-  // The date picker can't show a non-ISO legacy value (e.g. unparsed webhook text); don't overwrite it with blank
+  // The date picker can't show a non-ISO legacy value (e.g. a legacy free-text value); don't overwrite it with blank
   const storedStartDate = String(getCurrentTask()?.startDate || "").trim();
   if (!payload.startDate && storedStartDate && storedStartDate.toLowerCase() !== "not specified" && !/^\d{4}-\d{2}-\d{2}$/.test(storedStartDate)) {
     delete payload.startDate;

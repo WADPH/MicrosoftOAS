@@ -1,6 +1,3 @@
-const { graphRequest, getUserByEmail, findUserByDisplayName } = require("./graph");
-const { extractMessageText, flattenPayloadStrings } = require("../parser");
-const { getTenantKeysFromEnv } = require("./tenantConfig");
 const { getSettings } = require("./settingsService");
 
 function normalizeString(value) {
@@ -9,35 +6,6 @@ function normalizeString(value) {
 
 function normalizeEmail(value) {
   return String(value || "").trim().toLowerCase();
-}
-
-function isEmail(value) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
-}
-
-function isGuid(value) {
-  return /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(String(value || "").trim());
-}
-
-function isTeamsUserId(value) {
-  return String(value || "").startsWith("29:");
-}
-
-function extractEmailFromPayload(payload) {
-  const text = flattenPayloadStrings(payload);
-  const match = String(text || "").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
-  return match ? match[0] : null;
-}
-
-function getTeamsSenderInfo(payload) {
-  const source = payload?.activity?.from || payload?.from || {};
-  const user = source?.user || {};
-
-  return {
-    identifier: normalizeString(source.id || source.aadObjectId || source.objectId || user.id || user.aadObjectId || user.objectId || user.userPrincipalName || source.userPrincipalName || user.mail || source.mail || user.email || source.email),
-    email: normalizeString(user.userPrincipalName || user.mail || source.userPrincipalName || source.mail || user.email || source.email),
-    displayName: normalizeString(source.displayName || source.name || user.displayName || user.name || payload?.activity?.from?.name || payload?.from?.name)
-  };
 }
 
 async function delay(ms) {
@@ -117,78 +85,6 @@ async function findUserByEmail(email) {
     console.error(`[Zammad] Error searching user by email: ${error.message}`);
     throw error;
   }
-}
-
-async function resolveTeamsUserEmail(senderPayload) {
-  const senderInfo = getTeamsSenderInfo(senderPayload || {});
-  console.log(`[Zammad] Resolving Teams sender across tenants: identifier=${senderInfo.identifier || "n/a"}, displayName=${senderInfo.displayName || "n/a"}`);
-
-  const tenants = getTenantKeysFromEnv();
-
-  const tryResolveEmail = async (identifier, tenantKey) => {
-    if (!identifier) return null;
-    if (isEmail(identifier)) {
-      return identifier.toLowerCase();
-    }
-
-    if (isGuid(identifier)) {
-      try {
-        const user = await graphRequest("GET", `/users/${encodeURIComponent(identifier)}`, null, tenantKey);
-        if (user && user.mail) return user.mail;
-      } catch (error) {
-        if (error.status !== 404) throw error;
-      }
-    }
-
-    if (identifier.includes("@")) {
-      try {
-        const user = await getUserByEmail(identifier, tenantKey);
-        if (user && user.mail) return user.mail;
-      } catch (error) {
-        if (error.status !== 404) throw error;
-      }
-    }
-
-    return null;
-  };
-
-  for (const tenantKey of tenants) {
-    try {
-      console.log(`[Zammad] Checking tenant: ${tenantKey}`);
-      let email = null;
-
-      if (senderInfo.email) {
-        email = await tryResolveEmail(senderInfo.email, tenantKey);
-      }
-
-      if (!email && senderInfo.identifier && !isTeamsUserId(senderInfo.identifier)) {
-        email = await tryResolveEmail(senderInfo.identifier, tenantKey);
-      }
-
-      if (!email && senderInfo.displayName) {
-        const user = await findUserByDisplayName(senderInfo.displayName, tenantKey);
-        if (user && user.mail) {
-          email = user.mail;
-        }
-      }
-
-      if (email) {
-        console.log(`[Zammad] Found email in tenant ${tenantKey}: ${email}`);
-        return email;
-      }
-    } catch (error) {
-      console.warn(`[Zammad] Failed to resolve user in tenant ${tenantKey}: ${error.message}`);
-    }
-  }
-
-  const fallbackEmail = extractEmailFromPayload(senderPayload);
-  if (fallbackEmail) {
-    console.log(`[Zammad] Extracted email from payload: ${fallbackEmail}`);
-    return fallbackEmail;
-  }
-
-  console.log(`[Zammad] User not found in Graph`);
-  return null;
 }
 
 async function createTicket(data) {
@@ -450,12 +346,7 @@ async function createOnboardingTicket(task, options = {}) {
   }
 
   try {
-    const webhookPayload = options.webhookPayload || {};
-    let customerEmail = options.senderEmail || null;
-
-    if (!customerEmail) {
-      customerEmail = await resolveTeamsUserEmail(webhookPayload);
-    }
+    const customerEmail = options.senderEmail || null;
 
     let customer = null;
     if (customerEmail) {
@@ -465,7 +356,7 @@ async function createOnboardingTicket(task, options = {}) {
     if (!customer) {
       const defaultCustomer = String(getSettings().integrations.zammad.defaultCustomer || "").trim();
       if (!defaultCustomer) {
-        throw new Error("Zammad default customer must be set in Settings when the Teams sender cannot be resolved");
+        throw new Error("Zammad default customer must be set in Settings when the requester is not a Zammad user");
       }
       console.log(`[Zammad] Using default customer: ${defaultCustomer}`);
       customer = await findUserByEmail(defaultCustomer);
@@ -505,12 +396,7 @@ async function createOffboardingTicket(task, options = {}) {
   }
 
   try {
-    const webhookPayload = options.webhookPayload || {};
-    let customerEmail = options.senderEmail || null;
-
-    if (!customerEmail) {
-      customerEmail = await resolveTeamsUserEmail(webhookPayload);
-    }
+    const customerEmail = options.senderEmail || null;
 
     let customer = null;
     if (customerEmail) {
@@ -520,7 +406,7 @@ async function createOffboardingTicket(task, options = {}) {
     if (!customer) {
       const defaultCustomer = String(getSettings().integrations.zammad.defaultCustomer || "").trim();
       if (!defaultCustomer) {
-        throw new Error("Zammad default customer must be set in Settings when the Teams sender cannot be resolved");
+        throw new Error("Zammad default customer must be set in Settings when the requester is not a Zammad user");
       }
       console.log(`[Zammad] Using default customer: ${defaultCustomer}`);
       customer = await findUserByEmail(defaultCustomer);
@@ -550,7 +436,7 @@ async function createOffboardingTicket(task, options = {}) {
   } catch (error) {
     console.error(`[Zammad] Failed to create offboarding ticket: ${error.message}`);
     if (options.throwOnError) throw error;
-    // Don't throw for asynchronous webhook requests.
+    // Don't throw for asynchronous (fire-and-forget) callers.
   }
 }
 
@@ -565,7 +451,6 @@ module.exports = {
   listAgents,
   createManualOnboardingTicket,
   createManualOffboardingTicket,
-  resolveTeamsUserEmail,
   createOnboardingTicket,
   createOffboardingTicket
 };

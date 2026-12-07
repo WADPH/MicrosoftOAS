@@ -33,7 +33,7 @@ function getDefaultReminderDays() {
 /**
  * Auto-seeds a task's reminders from the configured default schedule the first
  * time it has both a real target date and no reminders yet - regardless of how
- * the task was created (HR page, admin manual entry, Teams webhook). No-ops
+ * the task was created (HR page, admin manual entry). No-ops
  * (and never overwrites) once a task already has any reminders. Reminders only
  * apply to onboarding tasks - offboarding tasks never get any.
  */
