@@ -2,7 +2,7 @@
   "name": "OAS",
   "version": "1.0.0",
   "private": true,
-  "description": "Self-hosted onboarding automation with Teams webhook + Microsoft Graph",
+  "description": "Self-hosted onboarding & offboarding automation with Microsoft Graph",
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js",

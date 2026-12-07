@@ -9,7 +9,6 @@ const tasksRouter = require("./routes/tasks");
 const snipeitRouter = require("./routes/snipeit");
 const objectIdRouter = require("./routes/objectId");
 const offboardingRouter = require("./routes/offboarding");
-const webhookRouter = require("./routes/webhook");
 const hrRouter = require("./routes/hr");
 const externalRouter = require("./routes/external");
 const requireAuth = require("./middleware/requireAuth");
@@ -34,14 +33,7 @@ initSettings();
 const app = express();
 const port = Number(process.env.PORT || 3000);
 
-app.use(
-  express.json({
-    limit: "1mb",
-    verify: (req, res, buf) => {
-      req.rawBody = buf;
-    }
-  })
-);
+app.use(express.json({ limit: "1mb" }));
 // No express.urlencoded: the app only accepts JSON, which also blocks cross-site form posts (CSRF).
 
 // Never send temporary passwords to the browser: every task object in any JSON response
@@ -71,8 +63,8 @@ app.use(
   })
 );
 
-// Webhooks (HMAC-signed, no session) are exempt; every other state-changing route needs a same-origin JSON request
-app.use((req, res, next) => (req.path.startsWith("/webhook") ? next() : csrfProtection(req, res, next)));
+// Every state-changing route needs a same-origin JSON request
+app.use(csrfProtection);
 
 
 
@@ -86,7 +78,6 @@ app.use("/tasks", requireAuth, requireMainAccess, tasksRouter);
 app.use("/snipeit", requireAuth, requireMainAccess, snipeitRouter);
 app.use("/object-id", requireAuth, requireMainAccess, objectIdRouter);
 app.use("/offboarding", requireAuth, requireMainAccess, offboardingRouter);
-app.use("/webhook", webhookRouter);
 
 app.get("/hr", (req, res) => {
   const role = req.session?.user?.role;

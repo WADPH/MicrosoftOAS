@@ -1,6 +1,6 @@
 # Microsoft Onboarding & Offboarding Automation System (OAS)
 
-A self-hosted automation platform for managing employee onboarding and offboarding workflows integrated with Microsoft Teams, Microsoft Graph, Snipe-IT asset management, and Zammad ticketing system.
+A self-hosted automation platform for managing employee onboarding and offboarding workflows integrated with Microsoft Graph, Snipe-IT asset management, Zammad ticketing and (optionally) Microsoft Teams notifications. Requests are created from the HR self-service page or the admin dashboard.
 
 **Tech Stack**: Node.js + Express + Microsoft Graph API + Docker
 
@@ -29,7 +29,6 @@ A self-hosted automation platform for managing employee onboarding and offboardi
 - [HR Self-Service Page](#hr-self-service-page)
 - [Teams Notifications (Optional)](#teams-notifications-optional)
 - [Project Structure](#project-structure)
-- [Sample Webhook Call](#sample-webhook-call)
 - [Important Notes](#important-notes)
 
 ---
@@ -38,7 +37,6 @@ A self-hosted automation platform for managing employee onboarding and offboardi
 
 - **Employee Onboarding**: Automated workflow for new employee setup
 - **Employee Offboarding**: Automated workflow for employee offboarding
-- **Teams Integration**: Receive onboarding/offboarding requests directly from Microsoft Teams
 - **Microsoft Graph Integration**: 
   - Create and manage user accounts in Azure AD
   - Assign licenses
@@ -157,7 +155,7 @@ Configuration is split into two places. Every key lives in exactly one of them:
 
 | Where | What | Who writes it | When changes apply |
 |---|---|---|---|
-| `.env` | Secrets and deployment parameters: session secret, tenant credentials, `REDIRECT_URI`, mail sender, integration URLs/API keys, webhook/API secrets | You, by hand. The app **never** writes it (mounted read-only in Docker) | After a restart |
+| `.env` | Secrets and deployment parameters: session secret, tenant credentials, `REDIRECT_URI`, mail sender, integration URLs/API keys, external API secrets | You, by hand. The app **never** writes it (mounted read-only in Docker) | After a restart |
 | `server/db/settings.json` | Business settings: access lists (admins / spectators / HR), mail recipients, integration on/off switches, Snipe-IT prefixes, Zammad default customer, reminder defaults, company matcher | The **Settings** window in the admin dashboard (or you, by hand) | Immediately, no restart |
 
 Rule of thumb: an integration's URL and key are secrets → `.env`; whether the integration is switched on is a business setting → `settings.json`.
@@ -182,9 +180,6 @@ NODE_ENV=production
 
 # Session Security
 SESSION_SECRET=your-very-secure-random-string-here
-
-# Teams Webhook
-TEAMS_OUTGOING_WEBHOOK_SECRET=your-teams-webhook-secret
 
 # SSO
 REDIRECT_URI=https://your-app-domain.com/auth/callback
@@ -371,24 +366,6 @@ GET /health
 
 Returns application status.
 
-### Webhook (Teams Integration)
-
-```http
-POST /webhook/teams
-```
-
-Receives onboarding/offboarding requests from Microsoft Teams.
-
-**Required Header:**
-- `Authorization`: Teams HMAC signature
-
-**Payload Example:**
-```json
-{
-  "text": "New employee - John Smith\nJohn Smith will join us on April 15, 2026.\nCompany: COMPANY3 LLC\nPosition: Senior Developer\nName: John Smith\nMobile number: +994 70 000 00 00\nLine Manager: Jane Doe"
-}
-```
-
 ### Tasks Management
 
 ```http
@@ -463,7 +440,7 @@ Automatically assign IT assets (laptops, monitors, etc.) to new employees.
 
 ### Zammad Ticketing System
 
-Automatically create a support ticket for every onboarding or offboarding request — whether it came in via the Teams webhook or was submitted from the [HR Self-Service Page](#hr-self-service-page).
+Automatically create a support ticket for every onboarding or offboarding request submitted from the [HR Self-Service Page](#hr-self-service-page). Admins can also create a ticket manually for any task from the dashboard.
 
 **Features:**
 - Automatic ticket creation for both employee onboarding and offboarding
@@ -514,7 +491,7 @@ A restricted page (`/hr`) that lets HR staff submit onboarding/offboarding reque
 
 **Offboarding tab** — fields: Company (dropdown), Employee (searched from the company's tenant), Date.
 
-Submitted requests are created as normal `pending` tasks in the same store the admin dashboard manages — an HR submission is equivalent to an admin manually creating a draft task and filling in the basic fields. The admin then continues processing it as usual (License/Assets/Groups + Approve for onboarding; choose related accounts/assets + Execute for offboarding). If Zammad is enabled, a support ticket is also created automatically for the request, the same way it already is for tasks received via the Teams webhook.
+Submitted requests are created as normal `pending` tasks in the same store the admin dashboard manages — an HR submission is equivalent to an admin manually creating a draft task and filling in the basic fields. The admin then continues processing it as usual (License/Assets/Groups + Approve for onboarding; choose related accounts/assets + Execute for offboarding). If Zammad is enabled, a support ticket is also created automatically for the request.
 
 Each tab optionally includes a **Teams Notification** block — see below. It only appears when Teams notifications are enabled in Settings.
 
@@ -617,7 +594,7 @@ OAS/
 │   └── images/                     # Image assets
 ├── server/                          # Backend application
 │   ├── server.js                   # Main server file
-│   ├── parser.js                   # Message parsing logic
+│   ├── parser.js                   # Company matcher and name helpers
 │   ├── middleware/
 │   │   └── requireAuth.js          # Authentication middleware (admin/spectator/hr role gates)
 │   ├── routes/
@@ -626,8 +603,7 @@ OAS/
 │   │   ├── settings.js             # Settings management endpoints
 │   │   ├── snipeit.js              # Snipe-IT integration endpoints
 │   │   ├── offboarding.js          # Offboarding workflow
-│   │   ├── hr.js                   # HR self-service page endpoints
-│   │   └── webhook.js              # Teams webhook handling
+│   │   └── hr.js                   # HR self-service page endpoints
 │   ├── services/
 │   │   ├── auth.js                 # Authentication service
 │   │   ├── graph.js                # Microsoft Graph API wrapper
@@ -665,31 +641,6 @@ OAS/
 
 ---
 
-## Sample Webhook Call
-
-### Using cURL
-
-```bash
-curl -X POST "http://localhost:3000/webhook/teams" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "text": "New employee - John Smith\nJohn Smith will join us on April 15, 2026.\nCompany: COMPANY3 LLC\nPosition: Senior Developer\nName: John Smith\nMobile number: +994 70 000 00 00\nLine Manager: Jane Doe"
-  }'
-```
-
-The Teams message format should be:
-```
-New employee - [Line Manager]
-
-[Employee Name] will join us on [Start Date].
-
-Company: [Company Name]
-Position: [Position]
-Mobile number: [Phone]
-```
-
----
-
 ## Important Notes
 
 ### Data Storage
@@ -704,9 +655,8 @@ Mobile number: [Phone]
 - Email recipients are configured per request type (licenses, assets, reminders) in Settings
 
 ### Security
-- Webhook validation uses Teams HMAC signature from `Authorization` header
 - Session secret should be a strong random string in production
-- All API endpoints (except `/health` and `/webhook/teams`) require authentication
+- All API endpoints except `/health` and `/api/external/*` (which uses API-key authentication) require SSO authentication
 - Access model (three roles, set by which list in **Settings → Access** a user's email appears in; re-checked on every request):
   - Admins → `admin`: full dashboard access (`/`) + progress (`/progress`) + HR page (`/hr`)
   - Spectators → `spectator`: progress-only access (`/progress`)
@@ -714,18 +664,10 @@ Mobile number: [Phone]
 - Secrets stay in `.env`, which the app only reads; the Settings UI shows whether a secret is set, never its value
 - In production, ensure `SESSION_SECRET` is set to a secure value
 
-### Teams Webhook
-- The webhook URL is: `https://your-app-domain.com/webhook/teams`
-- Configure this URL in Teams Outgoing Webhook
-- Use the same secret value for both `TEAMS_OUTGOING_WEBHOOK_SECRET` (app) and Teams webhook configuration
-- If webhook payload contains "new employee" but fields are missing, the task is still created with values set to "not specified"
-
 ### Missing Fields
-- If the webhook payload is incomplete, the system gracefully handles missing values
 - Incomplete tasks can be edited/updated through the web dashboard
 
 ### Debugging
-- The webhook always logs a short preview of each incoming message and the full text when parsing fails (`[webhook]` lines)
 - Check application logs for detailed error information
 - Use Docker logs for container-based deployments: `docker-compose logs -f`
 
@@ -750,11 +692,6 @@ Mobile number: [Phone]
 - Verify Microsoft Graph API permissions are granted (use "Grant admin consent")
 - Check tenant ID, client ID, and client secret are correct
 - Ensure the application identity has sufficient permissions
-
-### Webhook requests failing
-- Verify `TEAMS_OUTGOING_WEBHOOK_SECRET` matches Teams webhook configuration
-- Check the `[webhook]` lines in the app logs: they show a preview of every incoming message
-- Check firewall/network allows incoming requests from Teams
 
 ### Emails not sending
 - Verify `MAIL_SENDER_UPN` account has Mail.Send permission
