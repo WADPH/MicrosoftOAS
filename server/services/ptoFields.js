@@ -1,9 +1,11 @@
 // Validation for the onboarding fields that are passed on to PTO (residency, Azerbaijani
-// name, contract end date). Shared by the HR form (POST /hr/onboarding) and the task
+// name, contract end date, grade, ID serial number, birth date). Shared by the HR form (POST /hr/onboarding) and the task
 // editor (PATCH /tasks/:id) so both apply PTO's rules.
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const FULL_NAME_AZ_MAX_LENGTH = 100; // PTO Person.FullNameAzerbaijani limit
+const GRADES = ["G0", "G1", "G2", "G3", "G4", "G5"]; // the dropdown on the HR page and task editor
+const ID_SERIAL_MAX_LENGTH = 50;
 
 function isIsoDate(value) {
   return ISO_DATE_PATTERN.test(value) && !Number.isNaN(Date.parse(value));
@@ -44,6 +46,28 @@ function validatePtoFields(input, current = {}, { requireResidency = false } = {
       return { error: "Contract end date must be a date in yyyy-MM-dd format" };
     }
     values.leaveDate = leaveDate;
+  }
+
+  // Optional free-text fields sent to PTO when the user is created (PTO Procurement on)
+  if (has(input, "grade")) {
+    const grade = String(input.grade || "").trim().toUpperCase();
+    if (grade && !GRADES.includes(grade)) {
+      return { error: `Grade must be one of ${GRADES.join(", ")}` };
+    }
+    values.grade = grade;
+  }
+  if (has(input, "idSerialNumber")) {
+    values.idSerialNumber = String(input.idSerialNumber || "").trim().slice(0, ID_SERIAL_MAX_LENGTH);
+  }
+  if (has(input, "birthDate")) {
+    const birthDate = String(input.birthDate || "").trim();
+    if (birthDate && !isIsoDate(birthDate)) {
+      return { error: "Birth date must be a date in yyyy-MM-dd format" };
+    }
+    if (birthDate && birthDate >= new Date().toISOString().slice(0, 10)) {
+      return { error: "Birth date must be in the past" };
+    }
+    values.birthDate = birthDate;
   }
 
   // PTO rejects a leave date on or before the join date

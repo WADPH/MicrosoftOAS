@@ -1998,10 +1998,18 @@ function validateOnboardingForm() {
     residency.classList.toggle("fieldInvalid", !ok);
     if (!ok) invalid.push(residency);
   }
+  // Position is compulsory while PTO is on (PTO creates the user from it)
+  const positionInput = usePtoPositionSelect() ? el("positionSelect") : el("position");
+  if (positionInput) {
+    const ok = !state.pto.enabled || Boolean(getPositionValue());
+    positionInput.classList.toggle("fieldInvalid", !ok);
+    if (!ok) invalid.push(positionInput);
+  }
   if (invalid.length > 0) {
     invalid[0].focus();
     const labels = invalid.map((input) => {
-      const label = document.querySelector(`label[for="${input.id}"]`);
+      const labelFor = input.id === "positionSelect" ? "position" : input.id;
+      const label = document.querySelector(`label[for="${labelFor}"]`);
       return (label?.firstChild?.textContent || input.id).trim();
     });
     throw new Error(`Fill in required fields: ${labels.join(", ")}`);
@@ -2009,7 +2017,7 @@ function validateOnboardingForm() {
 }
 
 function setupRequiredFieldReset() {
-  for (const id of [...ONBOARDING_REQUIRED_FIELD_IDS, "isResident"]) {
+  for (const id of [...ONBOARDING_REQUIRED_FIELD_IDS, "isResident", "position", "positionSelect"]) {
     const input = el(id);
     if (!input) continue;
     const clear = () => input.classList.remove("fieldInvalid");
@@ -2019,7 +2027,7 @@ function setupRequiredFieldReset() {
 }
 
 function clearRequiredFieldMarks() {
-  for (const id of [...ONBOARDING_REQUIRED_FIELD_IDS, "isResident"]) {
+  for (const id of [...ONBOARDING_REQUIRED_FIELD_IDS, "isResident", "position", "positionSelect"]) {
     el(id)?.classList.remove("fieldInvalid");
   }
 }
@@ -2072,6 +2080,7 @@ async function loadPtoMeta() {
   state.pto.enabled = Boolean(data?.enabled);
   state.pto.positions = Array.isArray(data?.positions) ? data.positions : [];
   el("ptoFields")?.classList.toggle("hidden", !state.pto.enabled);
+  document.querySelectorAll(".ptoRequiredMark").forEach((mark) => mark.classList.toggle("hidden", !state.pto.enabled));
   el("objectIdPendingSection")?.classList.toggle("hidden", !state.pto.enabled);
   renderPositionField(getCurrentTask()?.position || el("position").value);
   loadTaskBackgroundJobs().catch(() => {});
@@ -2155,7 +2164,7 @@ function applyEquipmentUiVisibility() {
   const hint = el("equipmentOrderHint");
   if (hint) {
     const ways = [];
-    if (state.procurementEnabled) ways.push("a Workflow order is created for each item");
+    if (state.procurementEnabled) ways.push("PTO is told about the new user and then a Workflow order is created for each item");
     if (state.assetsMailEnabled) ways.push("one request email is sent for everything selected");
     hint.textContent = ways.length
       ? `On approve, ${ways.join(" and ")}`
@@ -2189,11 +2198,21 @@ function renderProcurementOrders(task) {
   // Shown while the feature is on, or when the task already has orders from earlier
   section.classList.toggle("hidden", !task || (!state.procurementEnabled && orders.length === 0));
   el("createProcurementOrdersBtn")?.classList.toggle("hidden", !state.procurementEnabled);
+  // After approve the orders start from the PTO user job; the manual button waits for it
+  const createBtn = el("createProcurementOrdersBtn");
+  if (createBtn) {
+    createBtn.disabled = Boolean(state.ptoPersonWaiting);
+    createBtn.title = state.ptoPersonWaiting
+      ? `${state.ptoPersonWaiting}: orders start automatically once PTO answers`
+      : "";
+  }
   el("refreshProcurementOrdersBtn")?.classList.toggle("hidden", !orders.some((order) => order.requestId));
 
   list.innerHTML = "";
   if (orders.length === 0) {
-    list.innerHTML = `<div class="companyMatcherEmpty">No orders yet. They are created when the task is approved.</div>`;
+    list.innerHTML = state.ptoPersonWaiting
+      ? `<div class="companyMatcherEmpty">${escapeHtml(state.ptoPersonWaiting)}. Orders start automatically once PTO answers (see Activity).</div>`
+      : `<div class="companyMatcherEmpty">No orders yet. They are created after approve, once PTO has answered about the new user.</div>`;
     return;
   }
   for (const order of orders) {
@@ -2314,6 +2333,9 @@ function selectTask(id) {
   setInputValue("isResident", typeof task.isResident === "boolean" ? String(task.isResident) : "");
   setInputValue("fullNameAzerbaijani", task.fullNameAzerbaijani || "");
   setInputValue("leaveDate", task.leaveDate || "");
+  setInputValue("grade", task.grade || "");
+  setInputValue("idSerialNumber", task.idSerialNumber || "");
+  setInputValue("birthDate", task.birthDate || "");
   const passInput = el("userTempPass");
   const passToggle = el("toggleUserTempPassBtn");
   if (passInput) {
@@ -3103,23 +3125,128 @@ async function loadTaskBackgroundJobs() {
   const requestId = ++taskBackgroundJobsRequestId;
   if (!taskId) {
     section.classList.add("hidden");
+    state.ptoPersonWaiting = "";
     return;
   }
 
   const query = `status=all&taskId=${encodeURIComponent(taskId)}`;
-  const [snipeitJobs, objectIdJobs] = await Promise.all([
+  const [snipeitJobs, objectIdJobs, ptoPersonJobs] = await Promise.all([
     state.snipeitConfig.enabled
       ? api(`/snipeit/assign-tasks?${query}`).then((data) => data?.tasks || []).catch(() => [])
       : [],
-    state.pto.enabled ? api(`/object-id/jobs?${query}`).then((data) => data?.jobs || []).catch(() => []) : []
+    state.pto.enabled ? api(`/object-id/jobs?${query}`).then((data) => data?.jobs || []).catch(() => []) : [],
+    state.procurementEnabled ? api(`/pto-person/jobs?${query}`).then((data) => data?.jobs || []).catch(() => []) : []
   ]);
   if (requestId !== taskBackgroundJobsRequestId || state.selectedId !== taskId) return;
 
   el("taskSnipeitJobsBlock").classList.toggle("hidden", snipeitJobs.length === 0);
   el("taskObjectIdJobsBlock").classList.toggle("hidden", objectIdJobs.length === 0);
+  el("taskPtoPersonJobsBlock").classList.toggle("hidden", ptoPersonJobs.length === 0);
   if (snipeitJobs.length) renderSnipeitAssignTasksList("taskSnipeitJobsList", snipeitJobs, "");
   if (objectIdJobs.length) renderObjectIdJobsList("taskObjectIdJobsList", objectIdJobs, "");
-  section.classList.toggle("hidden", snipeitJobs.length === 0 && objectIdJobs.length === 0);
+  if (ptoPersonJobs.length) renderPtoPersonJobsList("taskPtoPersonJobsList", ptoPersonJobs);
+  section.classList.toggle("hidden", snipeitJobs.length === 0 && objectIdJobs.length === 0 && ptoPersonJobs.length === 0);
+
+  // Manual "Create missing orders" waits while the PTO user job will start the orders itself
+  const job = ptoPersonJobs[0];
+  state.ptoPersonWaiting = Boolean(job && job.procurement === "waiting" && PTO_PERSON_ACTIVE.has(job.status))
+    ? describePtoPersonStatus(job.status)
+    : "";
+  renderProcurementOrders(getCurrentTask());
+}
+
+// ---- PTO user job (PTO Procurement: PTO creates the user, then the orders start) ----------------
+
+const PTO_PERSON_ACTIVE = new Set(["waiting_sync", "pending"]);
+
+function describePtoPersonStatus(status) {
+  return {
+    waiting_sync: "Waiting for the user in the PTO tenant",
+    pending: "Sending to PTO",
+    completed: "PTO user ready",
+    needs_hr: "PTO did not create the user (HR informed)",
+    failed: "Failed",
+    sync_timeout: "User never appeared in the PTO tenant"
+  }[status] || status;
+}
+
+function describeProcurementState(job) {
+  if (job.procurement === "waiting") return "Orders: waiting for PTO";
+  const label = { done: "Orders: started", failed: "Orders: failed", skipped: "Orders: skipped" }[job.procurement] || job.procurement;
+  return job.procurementMessage ? `${label} (${job.procurementMessage})` : label;
+}
+
+function renderPtoPersonJobsList(listId, jobs) {
+  const list = el(listId);
+  if (!list) return;
+  list.innerHTML = "";
+  for (const job of jobs) {
+    const active = PTO_PERSON_ACTIVE.has(job.status);
+    const nextAt = Date.parse(job.nextAttemptAt || 0);
+    const eta = !Number.isNaN(nextAt) ? ` (${formatRelativeTime(nextAt - Date.now())})` : "";
+    const timing = job.status === "waiting_sync"
+      ? `Waits for sync until: ${job.syncDeadlineAt || "-"}`
+      : active
+        ? `Next attempt: ${job.nextAttemptAt || "-"}${eta}`
+        : `Finished: ${job.completedAt || job.lastAttemptAt || "-"}`;
+    const resultParts = [];
+    if (job.outcome) resultParts.push(`Outcome: ${job.outcome}`);
+    if (job.reasons?.length) resultParts.push(`Reasons: ${job.reasons.join(", ")}`);
+    if (job.httpStatus) resultParts.push(`HTTP ${job.httpStatus}`);
+    const resultLine = resultParts.join(" | ") || (job.error ? `Last result: ${job.error}` : "");
+    const history = Array.isArray(job.history) ? job.history.slice().reverse() : [];
+    const historyHtml = history
+      .map((entry) => `<div class="assetMeta">${escapeHtml(entry.at)} · ${escapeHtml(entry.result)} · ${escapeHtml(entry.message)}</div>`)
+      .join("");
+
+    const row = document.createElement("div");
+    row.className = "snipeitPendingItem";
+    row.innerHTML = `
+      <div class="pendingMain">
+        <div class="assetTag">${escapeHtml(describePtoPersonStatus(job.status))}</div>
+        <div class="assetMeta">${escapeHtml(job.email)} | Attempts: ${Number(job.attempts || 0)} | ${escapeHtml(timing)}</div>
+        ${resultLine ? `<div class="assetMeta">${escapeHtml(resultLine)}</div>` : ""}
+        ${job.error && resultParts.length ? `<div class="assetMeta">Last error: ${escapeHtml(job.error)}</div>` : ""}
+        <div class="assetMeta">${escapeHtml(describeProcurementState(job))}</div>
+        ${historyHtml ? `<details><summary class="assetMeta">History (${history.length})</summary>${historyHtml}</details>` : ""}
+      </div>
+      <div class="pendingActions">
+        ${active ? `<button type="button" class="ghost small" data-action="force" data-id="${escapeHtml(job.id)}">Force</button>` : ""}
+        <button type="button" class="danger small" data-action="delete" data-id="${escapeHtml(job.id)}">Delete</button>
+      </div>
+    `;
+    list.appendChild(row);
+  }
+}
+
+async function handlePtoPersonJobAction(event) {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+  const action = button.getAttribute("data-action");
+  const id = button.getAttribute("data-id");
+  if (!id) return;
+  if (action === "delete" && !confirm("Delete this PTO user job? If it is still waiting, the Workflow orders will not start automatically.")) {
+    return;
+  }
+
+  button.disabled = true;
+  try {
+    if (action === "force") {
+      await api(`/pto-person/jobs/${encodeURIComponent(id)}/force`, { method: "POST", body: "{}" });
+    }
+    if (action === "delete") {
+      await api(`/pto-person/jobs/${encodeURIComponent(id)}`, { method: "DELETE" });
+    }
+    // The job may have added log lines and orders; refresh without touching unsaved form edits
+    state.tasks = await api("/tasks?type=onboarding");
+    const currentTask = getCurrentTask();
+    if (state.taskMode === "onboarding" && currentTask) displayOnboardingLogs(currentTask);
+  } catch (error) {
+    alert(`PTO user action failed: ${error.message}`);
+  } finally {
+    button.disabled = false;
+  }
+  loadTaskBackgroundJobs().catch(() => {});
 }
 
 function createCompanyMatcherCard(entry = {}, tenantOptions = []) {
@@ -3866,6 +3993,9 @@ function buildPatchPayload() {
     isResident: el("isResident").value === "" ? null : el("isResident").value === "true",
     fullNameAzerbaijani: el("fullNameAzerbaijani").value.trim(),
     leaveDate: el("leaveDate").value.trim(),
+    grade: el("grade").value.trim(),
+    idSerialNumber: el("idSerialNumber").value.trim(),
+    birthDate: el("birthDate").value.trim(),
     skipLicense: el("skipLicense").checked,
     licenseRequired: el("licenseRequired").checked,
     assets: {
@@ -4602,6 +4732,7 @@ function setupActions() {
     snipeitAllTasksModalOverlay.onclick = () => closeSnipeitAllTasksModal();
   }
 
+  el("taskPtoPersonJobsList")?.addEventListener("click", (event) => handlePtoPersonJobAction(event));
   for (const listId of ["objectIdPendingJobs", "objectIdAllJobsList", "taskObjectIdJobsList"]) {
     el(listId)?.addEventListener("click", (event) => handleObjectIdJobAction(event));
   }

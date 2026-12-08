@@ -37,6 +37,9 @@ function toExternalOnboarding(task) {
     company: valueOrNull(task.company),
     joinDate: startDate && ISO_DATE_PATTERN.test(startDate) ? startDate : null,
     leaveDate: ISO_DATE_PATTERN.test(task.leaveDate) ? task.leaveDate : null,
+    grade: valueOrNull(task.grade),
+    idSerialNumber: valueOrNull(task.idSerialNumber),
+    birthDate: ISO_DATE_PATTERN.test(task.birthDate) ? task.birthDate : null,
     microsoftPersonId: valueOrNull(task.entraObjectId),
     createdAt: task.createdAt,
     updatedAt: task.updatedAt

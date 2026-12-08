@@ -19,6 +19,12 @@ const {
   CHECK_INTERVAL_MS: OBJECT_ID_CHECK_INTERVAL_MS
 } = require("../services/objectIdLookupWorker");
 const { validatePtoFields } = require("../services/ptoFields");
+const {
+  queuePtoPersonJob,
+  processPtoPersonJobs,
+  isProcurementWaitingForPto
+} = require("../services/ptoPersonWorker");
+const { getPersonJobById: getPtoPersonJob } = require("../services/ptoPersonStore");
 const { getSettings } = require("../services/settingsService");
 const {
   isEnabled: isProcurementEnabled,
@@ -55,7 +61,7 @@ const router = express.Router();
 // Fields an onboarding task must have before it can be saved from the editor or approved:
 // Graph needs displayName + UPN (and given/surname for the account), the start date drives
 // reminders/PTO, company + domain pick the tenant/balance, and the HR form already requires
-// the line manager. Residency is required only when PTO is enabled (same rule as the HR form).
+// the line manager. Residency and Position are required only when PTO is enabled (same rule as the HR form).
 const ONBOARDING_REQUIRED_FIELDS = [
   ["fullName", "Full name"],
   ["firstName", "First name"],
@@ -86,6 +92,10 @@ function findMissingOnboardingFields(task, onlyPresentIn = null) {
   }
   if (isPtoEnabled() && shouldCheck("isResident") && typeof task.isResident !== "boolean") {
     missing.push("Residency");
+  }
+  // PTO creates the user from these values, so Position is compulsory while PTO is on
+  if (isPtoEnabled() && shouldCheck("position") && !isFilledValue(task.position)) {
+    missing.push("Position");
   }
   return missing;
 }
@@ -515,6 +525,9 @@ router.patch("/:id", async (req, res) => {
     "isResident",
     "fullNameAzerbaijani",
     "leaveDate",
+    "grade",
+    "idSerialNumber",
+    "birthDate",
     "procurementComment"
   ];
   const updates = {};
@@ -548,7 +561,7 @@ router.patch("/:id", async (req, res) => {
       return res.status(status).json({ error: error.message || "Invalid snipeitAssets" });
     }
   }
-  if (["isResident", "fullNameAzerbaijani", "leaveDate", "startDate"].some((key) => Object.prototype.hasOwnProperty.call(updates, key))) {
+  if (["isResident", "fullNameAzerbaijani", "leaveDate", "startDate", "grade", "idSerialNumber", "birthDate"].some((key) => Object.prototype.hasOwnProperty.call(updates, key))) {
     const ptoFields = validatePtoFields(updates, taskBeforeUpdate);
     if (ptoFields.error) {
       return res.status(400).json({ error: ptoFields.error });
@@ -874,31 +887,6 @@ router.post("/:id/approve", async (req, res) => {
       stepErrors.push({ step: "assets", message: assetsError.message || "unknown assets error" });
     }
 
-    // Workflow (PTO Procurement) orders: one per selected item, sent on behalf of the approving admin
-    try {
-      if (!isProcurementEnabled()) {
-        steps.push({ step: "procurement", action: "skipped_disabled", success: true });
-      } else if (!hasAnyAsset) {
-        steps.push({ step: "procurement", action: "skipped_no_assets", success: true });
-      } else {
-        const orderResult = await createProcurementOrders(task.id, { requesterEmail: req.user?.email });
-        console.log(
-          `[approve] Procurement orders: ${orderResult.created} created, ${orderResult.existing} already existed, ${orderResult.failed.length} failed`
-        );
-        if (orderResult.failed.length > 0) {
-          stepErrors.push({
-            step: "procurement",
-            message: orderResult.failed.map((row) => `${row.asset}: ${row.message}`).join("; ")
-          });
-        } else {
-          steps.push({ step: "procurement", action: "orders", success: true, created: orderResult.created, existing: orderResult.existing });
-        }
-      }
-    } catch (procurementError) {
-      console.error("[approve] Procurement step failed", procurementError.message);
-      stepErrors.push({ step: "procurement", message: procurementError.message || "unknown procurement error" });
-    }
-
     try {
       const selectedSnipeitAssets = Array.isArray(task.snipeitAssets) ? task.snipeitAssets : [];
       if (isEnabled() && selectedSnipeitAssets.length > 0) {
@@ -924,6 +912,38 @@ router.post("/:id/approve", async (req, res) => {
     } catch (snipeitError) {
       console.error("[approve] Snipe-IT queue step failed", snipeitError);
       stepErrors.push({ step: "snipeit_assign", message: snipeitError.message || "unknown snipeit error" });
+    }
+
+    // PTO Procurement, at the very end: tell PTO about the new hire (PTO creates the user), then
+    // create the Workflow orders. Runs in a background job (waits for cross-tenant sync, retries);
+    // one attempt now. Kept out of stepErrors: a PTO problem never turns the task into an error.
+    if (isProcurementEnabled()) {
+      try {
+        const personJob = queuePtoPersonJob({ taskId: task.id, requesterEmail: req.user?.email });
+        if (personJob) {
+          await processPtoPersonJobs({ jobId: personJob.id, force: true });
+          const after = getPtoPersonJob(personJob.id) || personJob;
+          // approve rewrites the task log from its console capture, so the result is logged here
+          const details = [
+            after.outcome && `outcome ${after.outcome}`,
+            after.reasons.length && `reasons: ${after.reasons.join(", ")}`,
+            after.status === "waiting_sync" && "waiting for the user in the PTO tenant (checked every 5 min, up to 24 h)",
+            after.status === "pending" && after.error && `will retry every 5 min: ${after.error}`,
+            after.status === "failed" && after.error
+          ].filter(Boolean).join("; ");
+          const log = after.status === "failed" || after.status === "needs_hr" ? console.warn : console.log;
+          log(`[approve] PTO user: ${after.status}${details ? ` - ${details}` : ""}`);
+          console.log(
+            `[approve] Procurement: ${after.procurement === "waiting" ? "waits for PTO" : after.procurement}${after.procurementMessage ? ` - ${after.procurementMessage}` : ""}`
+          );
+          steps.push({ step: "pto_user", action: after.status, success: true, procurement: after.procurement });
+        }
+      } catch (ptoPersonError) {
+        console.error("[approve] PTO user step failed", ptoPersonError.message);
+        steps.push({ step: "pto_user", action: "error", success: false, message: ptoPersonError.message });
+      }
+    } else {
+      steps.push({ step: "pto_user", action: "skipped_disabled", success: true });
     }
 
     if (stepErrors.length) {
@@ -977,6 +997,13 @@ router.post("/:id/procurement/orders", async (req, res) => {
   try {
     if (!isProcurementEnabled()) {
       return res.status(400).json({ ok: false, error: "PTO Procurement is disabled in Settings" });
+    }
+    // After approve the orders start from the PTO user job (so Workflow can file them for the new user)
+    if (isProcurementWaitingForPto(req.params.id)) {
+      return res.status(409).json({
+        ok: false,
+        error: "Waiting for the PTO user: orders start automatically once PTO answers (see Activity -> Waiting in background)"
+      });
     }
     const result = await createProcurementOrders(req.params.id, { requesterEmail: req.user?.email });
     return res.json({ ok: true, ...result });

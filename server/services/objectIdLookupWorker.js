@@ -8,9 +8,12 @@ const {
 const { getTaskById, updateTaskById } = require("./taskStore");
 const { findUserInTenantByEmail } = require("./graph");
 const { isEnabled: isPtoEnabled } = require("./pto.service");
+const { processPtoPersonJobs, expireSyncForTask } = require("./ptoPersonWorker");
 
 const RETRY_MINUTES = 5;
 const CHECK_INTERVAL_MS = RETRY_MINUTES * 60 * 1000;
+// Cross-tenant (MTO) sync normally takes minutes; after this the lookup stops (status "expired")
+const MAX_WAIT_MS = 24 * 60 * 60 * 1000;
 let running = false;
 
 function getNextAttemptAt() {
@@ -68,8 +71,27 @@ async function processOneJob(job, { force = false } = {}) {
     return { ok: false, reason: "task_missing" };
   }
 
-  const user = await findUserInTenantByEmail(current.email, current.tenant);
+  let user = null;
+  let lookupError = null;
+  try {
+    user = await findUserInTenantByEmail(current.email, current.tenant);
+  } catch (error) {
+    lookupError = error;
+  }
   const objectId = String(user?.id || "").trim().toLowerCase();
+  if (!objectId && Date.now() - Date.parse(current.createdAt) >= MAX_WAIT_MS) {
+    const message = `User did not appear in PTO tenant ${current.tenant} within ${MAX_WAIT_MS / 3600000} h`;
+    updateLookupJobById(
+      current.id,
+      { status: "expired", attempts, lastAttemptAt: now, completedAt: now, error: message },
+      { result: "expired", message: `Attempt ${attempts}: ${message}; giving up` }
+    );
+    appendTaskLog(task, "error", `[object-id] ${message}; lookup stopped`);
+    // The PTO user job was waiting for this user: nothing is sent to PTO, Procurement starts
+    await expireSyncForTask(task.id).catch((error) => console.error("[object-id-worker] PTO user expiry failed", error.message));
+    return { ok: false, reason: "expired" };
+  }
+  if (lookupError) throw lookupError; // recorded as a retry by processPendingLookups
   if (!objectId) {
     const message = `User not found in PTO tenant ${current.tenant} yet`;
     updateLookupJobById(
@@ -88,6 +110,10 @@ async function processOneJob(job, { force = false } = {}) {
     current.id,
     { status: "completed", objectId, attempts, lastAttemptAt: now, completedAt: now, error: "" },
     { result: "found", message: `Attempt ${attempts}: Object ID ${objectId}` }
+  );
+  // A PTO user job waiting for cross-tenant sync can now be sent
+  await processPtoPersonJobs({ taskId: task.id }).catch((error) =>
+    console.error("[object-id-worker] PTO user send failed", error.message)
   );
   return { ok: true, objectId };
 }

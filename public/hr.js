@@ -518,6 +518,9 @@ async function submitOnboarding() {
     isResident: residencyValue === "" ? null : residencyValue === "true",
     fullNameAzerbaijani: byId("hrFullNameAzerbaijani").value.trim(),
     leaveDate: byId("hrLeaveDate").value,
+    grade: byId("hrGrade").value.trim(),
+    idSerialNumber: byId("hrIdSerialNumber").value.trim(),
+    birthDate: byId("hrBirthDate").value,
     teamsNote: byId("hrOnboardingTeamsNote").value.trim(),
     teamsMentions: state.onboardingMentions
       .filter((row) => row.text.trim())
@@ -532,6 +535,8 @@ async function submitOnboarding() {
   ];
   if (state.ptoEnabled) {
     requiredFields.push([byId("hrResidency"), residencyValue]);
+    // PTO creates the user from these values, so Position is compulsory while PTO is on
+    requiredFields.push([state.usePositionSelect ? byId("hrPositionSelect") : byId("hrPosition"), payload.position]);
   }
   let allValid = true;
   for (const [field, value] of requiredFields) {
@@ -546,6 +551,11 @@ async function submitOnboarding() {
   if (state.ptoEnabled && payload.leaveDate && payload.leaveDate <= payload.startDate) {
     markFieldValidity(byId("hrLeaveDate"), false);
     statusEl.textContent = "Contract end date must be after the start date.";
+    return;
+  }
+  if (state.ptoEnabled && payload.birthDate && payload.birthDate >= new Date().toISOString().slice(0, 10)) {
+    markFieldValidity(byId("hrBirthDate"), false);
+    statusEl.textContent = "Birth date must be in the past.";
     return;
   }
 
@@ -563,6 +573,9 @@ async function submitOnboarding() {
     byId("hrResidency").value = "";
     byId("hrFullNameAzerbaijani").value = "";
     byId("hrLeaveDate").value = "";
+    byId("hrGrade").value = "";
+    byId("hrIdSerialNumber").value = "";
+    byId("hrBirthDate").value = "";
     byId("hrChooseManagerBtn").disabled = true;
     resetManagerSelection();
     applyTeamsDefault("onboarding");
@@ -668,6 +681,8 @@ function init() {
   });
   byId("hrStartDate").addEventListener("change", clearFieldInvalid);
   byId("hrLeaveDate").addEventListener("change", clearFieldInvalid);
+  byId("hrBirthDate").addEventListener("change", clearFieldInvalid);
+  byId("hrPositionSelect").addEventListener("change", clearFieldInvalid);
   byId("hrOffboardingDate").addEventListener("change", clearFieldInvalid);
 
   loadCompanies().catch((error) => {

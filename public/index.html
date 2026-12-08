@@ -365,7 +365,7 @@
                           <select id="company"></select>
                         </div>
                         <div class="field">
-                          <label for="position">Position</label>
+                          <label for="position">Position<span class="requiredMark ptoRequiredMark hidden" aria-hidden="true">*</span></label>
                           <select id="positionSelect" class="hidden"></select>
                           <input id="position" type="text" />
                         </div>
@@ -405,6 +405,28 @@
                         <div class="field">
                           <label for="fullNameAzerbaijani">Full name (Azerbaijani)</label>
                           <input id="fullNameAzerbaijani" type="text" maxlength="100" />
+                        </div>
+                        <div class="grid2">
+                          <div class="field">
+                            <label for="grade">Grade</label>
+                            <select id="grade">
+                              <option value="">Select grade</option>
+                              <option value="G0">G0</option>
+                              <option value="G1">G1</option>
+                              <option value="G2">G2</option>
+                              <option value="G3">G3</option>
+                              <option value="G4">G4</option>
+                              <option value="G5">G5</option>
+                            </select>
+                          </div>
+                          <div class="field">
+                            <label for="idSerialNumber">ID serial number</label>
+                            <input id="idSerialNumber" type="text" maxlength="50" />
+                          </div>
+                          <div class="field">
+                            <label for="birthDate">Birth date</label>
+                            <input id="birthDate" type="date" autocomplete="off" />
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -522,7 +544,7 @@
                   <section id="procurementOrdersSection" class="formSection hidden">
                     <div class="formSectionHead">
                       <h3>Workflow orders</h3>
-                      <p class="metaSmall">One order per item, created on approve. Status is checked every few hours.</p>
+                      <p class="metaSmall">One order per item, created after approve once PTO has answered about the new user. Status is checked every few hours.</p>
                     </div>
                     <div class="formSectionBody">
                       <div id="procurementOrdersList" class="procurementOrdersList"></div>
@@ -623,6 +645,10 @@
                       <div id="taskObjectIdJobsBlock" class="settingsSubsection hidden">
                         <h4>Object ID lookup (PTO)</h4>
                         <div id="taskObjectIdJobsList" class="snipeitPendingList"></div>
+                      </div>
+                      <div id="taskPtoPersonJobsBlock" class="settingsSubsection hidden">
+                        <h4>PTO user</h4>
+                        <div id="taskPtoPersonJobsList" class="snipeitPendingList"></div>
                       </div>
                     </div>
                   </div>
@@ -1004,7 +1030,7 @@
 
           <div class="settingsSubsection">
             <h4>Procurement</h4>
-            <p class="metaSmall">On approve, create one Workflow IT order per selected equipment item (laptop, monitor, ...) and track its status. Uses the same PTO API and app registration; the app needs the <code>ProcurementOrders.ReadWrite</code> permission. Production only.</p>
+            <p class="metaSmall">After approve, OAS tells PTO about the new hire so PTO creates the user (for another tenant: once the user appears in the PTO tenant, up to 24 h), then creates one Workflow IT order per selected equipment item (laptop, monitor, ...) and tracks its status. Uses the same PTO API and app registration; the app needs the <code>PtoEmployees.Create</code> and <code>ProcurementOrders.ReadWrite</code> permissions. Production only.</p>
             <div class="field fieldSwitch">
               <label class="switch">
                 <input id="settingProcurementEnabled" type="checkbox" />

@@ -204,6 +204,8 @@ async function createOrdersForTask(taskId, { requesterEmail = "" } = {}) {
         itemDetails: base.itemDetails || undefined,
         quantity: 1,
         newEmployeeName: name.slice(0, 150),
+        // Lets Workflow file the order on behalf of the new employee (their PTO user)
+        newEmployeeEmail: text(task.email) || undefined,
         newEmployeeCompany: procurementCompany,
         // newEmployeePosition is not sent: Workflow only prints it in the description (not needed there)
         startDate: ISO_DATE.test(startDate) ? startDate : undefined,
@@ -302,6 +304,7 @@ function startProcurementWorker() {
 
 module.exports = {
   isEnabled,
+  resolveProcurementCompany,
   getItemTypes,
   createOrdersForTask,
   refreshOrdersForTask,

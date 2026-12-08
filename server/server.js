@@ -17,6 +17,8 @@ const { requireMainAccess, requireProgressAccess, requireHrAccess } = require(".
 const { startSnipeitAssignWorker, processPendingAssignTasks } = require("./services/snipeitAssignWorker");
 const { startReminderWorker, processDueReminders } = require("./services/reminderWorker");
 const { startObjectIdLookupWorker, processPendingLookups } = require("./services/objectIdLookupWorker");
+const { startPtoPersonWorker, processPtoPersonJobs } = require("./services/ptoPersonWorker");
+const ptoPersonRouter = require("./routes/ptoPerson");
 const {
   startProcurementWorker,
   pollOpenOrders,
@@ -77,6 +79,7 @@ app.use("/settings", requireAuth, requireMainAccess, settingsRouter);
 app.use("/tasks", requireAuth, requireMainAccess, tasksRouter);
 app.use("/snipeit", requireAuth, requireMainAccess, snipeitRouter);
 app.use("/object-id", requireAuth, requireMainAccess, objectIdRouter);
+app.use("/pto-person", requireAuth, requireMainAccess, ptoPersonRouter);
 app.use("/offboarding", requireAuth, requireMainAccess, offboardingRouter);
 
 app.get("/hr", (req, res) => {
@@ -133,5 +136,9 @@ app.listen(port, () => {
   startProcurementWorker();
   pollOpenOrders().catch((error) => {
     console.error("[procurement-worker] startup run failed", error.message);
+  });
+  startPtoPersonWorker();
+  processPtoPersonJobs().catch((error) => {
+    console.error("[pto-user] startup run failed", error.message);
   });
 });

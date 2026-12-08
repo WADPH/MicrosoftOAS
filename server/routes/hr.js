@@ -141,6 +141,11 @@ router.post("/onboarding", (req, res) => {
     return res.status(400).json({ ok: false, error: "Name Surname, Company, Line Manager and Date are required" });
   }
 
+  // PTO creates the user from these values, so Position is compulsory while PTO is on
+  if (isPtoEnabled() && !position) {
+    return res.status(400).json({ ok: false, error: "Position is required" });
+  }
+
   // PTO-only fields are hidden on the form when the integration is off, so don't require or store them then
   const ptoFields = isPtoEnabled()
     ? validatePtoFields(
@@ -148,6 +153,9 @@ router.post("/onboarding", (req, res) => {
           isResident: body.isResident,
           fullNameAzerbaijani: body.fullNameAzerbaijani,
           leaveDate: body.leaveDate,
+          grade: body.grade,
+          idSerialNumber: body.idSerialNumber,
+          birthDate: body.birthDate,
           startDate
         },
         {},

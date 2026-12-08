@@ -3,6 +3,7 @@ node_modules/
 tasks.json
 snipeit_assign.json
 objectid_pending.json
+pto_person_jobs.json
 asset_statuses.json
 package-lock.json
 .claude/

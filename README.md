@@ -377,6 +377,9 @@ DELETE /tasks/:id            # Delete task
 POST /tasks/:id/approve      # Approve task
 POST /tasks/:id/procurement/orders   # PTO Procurement: create the missing Workflow orders (safe to repeat)
 POST /tasks/:id/procurement/refresh  # PTO Procurement: re-read the status of open orders now
+GET /pto-person/jobs[?status=active|all][&taskId=]  # PTO user jobs (PTO Procurement)
+POST /pto-person/jobs/:id/force      # Run a PTO user job now (re-checks the PTO tenant first if waiting for sync)
+DELETE /pto-person/jobs/:id          # Delete a PTO user job
 ```
 
 ### Settings Management
@@ -462,17 +465,36 @@ The **Equipment** tab of an onboarding task has checkboxes for laptop, monitor, 
 
 Creates standard IT orders for a new employee in Workflow (Procurement) and reads their status back. Each order becomes a normal request in the IT flow, handled on the board by IT and Procurement as usual.
 
+**PTO user first (part of PTO Procurement, no separate switch)**
+
+At the very end of approve, OAS tells PTO about the new hire so PTO creates the PTO user, and only then creates the Workflow orders. With the PTO user in place, Workflow files the orders on behalf of the new employee; otherwise the name only goes into the order description.
+
+- Request: `POST {PTO_API_URL}/api/pto/external/onboarded-employees` (same token; the OAS app needs the `PtoEmployees.Create` app role). Body: `microsoftId` (Object ID in the **PTO tenant**), `email`, `fullName`, `company` (the company's `procurementCompany`), `position`, `isResident` (boolean), `joinDate`, and the optional `fullNameAzerbaijani`, `leaveDate`, `grade`, `idSerialNumber`, `birthDate` (dates `yyyy-MM-dd`; empty optional fields are left out).
+- **User in the PTO tenant**: sent right away. **User in another tenant**: the job waits until cross-tenant (MTO) sync makes the user visible in the PTO tenant (the Object ID lookup, every 5 min). After **24 h** the lookup stops, nothing is sent to PTO and the orders start anyway.
+- PTO's answer:
+
+  | Answer | Job status | Then |
+  |---|---|---|
+  | 2xx `created` / `already_created` / `already_in_pto` | `completed` | orders start |
+  | 2xx `needs_hr` (PTO e-mailed HR; reasons shown) | `needs_hr` | orders start |
+  | 400, or required data missing in OAS | `failed` (no retry) | orders start |
+  | 401/403, other status, timeout | retried every 5 min (up to 24 h) | orders start after **15 min** of failed attempts; sending keeps retrying |
+
+- The job never changes the task status. It is shown on the task under **Activity → Waiting in background → PTO user** (Force / Delete); results go to the task's execution log. Console logs carry only task id, outcome and HTTP status.
+- While the job holds the orders back, **Create missing orders** is blocked. Deleting a waiting job releases it (orders then must be created by hand).
+- With PTO on, **Position** and **Residency** are compulsory (HR form, task editor, approve); join date always is. Grade (dropdown G0–G5), ID serial number and birth date are optional fields on both pages, shown only while PTO is on.
+
 **How it works**
-- On approve, OAS creates **one order per selected item** (a laptop and a monitor are two orders). Each order has its own reference `OAS-<taskId>-<item>`; sending the same reference again returns the existing order, so approving again or pressing **Create missing orders** never creates duplicates.
-- The order is sent on behalf of the **admin who approves** (the requester). The requester sees the request, gets its emails and can cancel it, and must be an active member of a team in the IT flow.
-- The new employee is sent as text: name and start date (position is not sent; Workflow would only print it in the description). The company is sent as the HCM name set on the task's company (`procurementCompany`); that company's director approves the order.
+- After the PTO user step, OAS creates **one order per selected item** (a laptop and a monitor are two orders). Each order has its own reference `OAS-<taskId>-<item>`; sending the same reference again returns the existing order, so approving again or pressing **Create missing orders** never creates duplicates.
+- The order is sent with the **admin who approved** as the requester (Workflow decides itself whether to file it on behalf of the new employee). The requester sees the request, gets its emails and can cancel it, and must be an active member of a team in the IT flow.
+- The new employee is sent as name, e-mail (`newEmployeeEmail`, the UPN; Workflow uses it to file the order on behalf of the new employee) and start date (position is not sent; Workflow would only print it in the description). The company is sent as the HCM name set on the task's company (`procurementCompany`); that company's director approves the order.
 - **Item details**: when several checkboxes map to one shared Workflow item type (e.g. keyboard, mouse and headphones all mapped to `peripheral`), each order also sends `itemDetails` with the exact item ("Keyboard", "Mouse", "Headphones"). It is left out when the item type already names the item (laptop → `laptop`).
 - **Comment** (optional, up to 2000 characters): the **Comment** field on the task's Equipment tab is sent as `comment` with every order of that task. It is shown only while Procurement is on.
 - Status is polled: on startup and then every 4 hours for every open order, until it is `Closed`. **Refresh status** on the task checks immediately. Stage changes are written to the task's execution log. `Closed` alone does not say delivered or cancelled — the stage name does, so it is shown as text.
-- Errors (missing Microsoft ID, unknown item type, company not mapped, requester not in the IT flow, ...) are shown on the order and fail the approve step `procurement`; fix the cause and press **Create missing orders**.
+- Errors (missing Microsoft ID, unknown item type, company not mapped, requester not in the IT flow, ...) are shown on the order and in the task log (they do not change the task status); fix the cause and press **Create missing orders**.
 
 **Setup**
-1. The Workflow team grants the `ProcurementOrders.ReadWrite` application permission (admin consent) to the same app registration OAS uses for PTO. Nothing changes in `.env`: the API is on the same host (`PTO_API_URL`, base path `/api/procurement/external`), with the same token and `PTO_API_SCOPE`. OAS drops its cached token and retries once on 401/403, so a token issued before the grant is replaced automatically.
+1. The PTO/Workflow team grants the `PtoEmployees.Create` and `ProcurementOrders.ReadWrite` application permissions (admin consent) to the same app registration OAS uses for PTO. Nothing changes in `.env`: the API is on the same host (`PTO_API_URL`, base path `/api/procurement/external`), with the same token and `PTO_API_SCOPE`. OAS drops its cached token and retries once on 401/403, so a token issued before the grant is replaced automatically.
 2. **Settings → PTO**: the PTO integration must be on; switch **Procurement** on.
 3. **Item types**: press **Load from Workflow** and set the Workflow item key for each equipment checkbox (empty = never ordered). Peripherals usually share one key; OAS then adds `itemDetails` itself.
 4. **Requesters**: for every admin who approves tasks, press **Look up** (finds the Entra object ID in the PTO tenant) or paste the Microsoft ID.
@@ -487,7 +509,7 @@ A restricted page (`/hr`) that lets HR staff submit onboarding/offboarding reque
 
 **Access:** Only users in the **HR** access list (see [Access Roles](#access-roles)) and admins. After SSO login, HR users are redirected straight to `/hr` and can also open `/progress`; every other route (`/`, `/tasks`, `/offboarding`, `/settings`, `/snipeit`) returns `403 Forbidden` for this role.
 
-**Onboarding tab** — fields: Name Surname (single field — typed as one string, e.g. "Jane Doe", and split automatically into first/last name), Company (dropdown, built from [Company Matcher Configuration](#company-matcher-configuration)), Position *(optional)*, Mobile Number *(optional)*, Line Manager (searched from the company's tenant), Date (native date picker only — no manual typing). Only Name Surname, Company, Line Manager and Date are required to submit.
+**Onboarding tab** — fields: Name Surname (single field — typed as one string, e.g. "Jane Doe", and split automatically into first/last name), Company (dropdown, built from [Company Matcher Configuration](#company-matcher-configuration)), Position *(optional)*, Mobile Number *(optional)*, Line Manager (searched from the company's tenant), Date (native date picker only — no manual typing). Only Name Surname, Company, Line Manager and Date are required to submit. While PTO is on, a PTO block adds Residency *(required)*, Full name (Azerbaijani), Contract end date, Grade, ID serial number and Birth date *(optional)*, and Position becomes required.
 
 **Offboarding tab** — fields: Company (dropdown), Employee (searched from the company's tenant), Date.
 
@@ -619,6 +641,8 @@ OAS/
 │   │   ├── settingsService.js      # Business settings (settings.json): load/cache, validation, atomic save, audit
 │   │   ├── pto.service.js          # PTO API client (token, positions, shared request helper)
 │   │   ├── procurement.service.js  # PTO Procurement: Workflow IT orders per task + status polling
+│   │   ├── ptoPersonStore.js       # PTO user jobs storage (pto_person_jobs.json)
+│   │   ├── ptoPersonWorker.js      # PTO user: tell PTO about the new hire, then start the orders
 │   │   ├── zammad.service.js       # Zammad ticketing service
 │   ├── views/
 │   │   ├── progress.html           # Progress page template
