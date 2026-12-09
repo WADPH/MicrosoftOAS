@@ -110,7 +110,22 @@ function buildPersonPayload(task) {
 // Procurement step
 // ---------------------------------------------------------------------------
 
+// Procurement can be started from two places at once: the periodic pass and the Object ID worker
+// (expireSyncForTask, outside the inFlight guard). "procurement" only leaves "waiting" after the
+// orders call returns, so without this lock both could create the Workflow orders.
+const procurementInFlight = new Set();
+
 async function runProcurement(jobId, reason) {
+  if (procurementInFlight.has(jobId)) return getPersonJobById(jobId);
+  procurementInFlight.add(jobId);
+  try {
+    return await runProcurementOnce(jobId, reason);
+  } finally {
+    procurementInFlight.delete(jobId);
+  }
+}
+
+async function runProcurementOnce(jobId, reason) {
   const job = getPersonJobById(jobId);
   if (!job || job.procurement !== "waiting") return job;
 

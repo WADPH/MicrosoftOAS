@@ -2922,6 +2922,28 @@ function formatRelativeTime(ms) {
   return `${hours} h`;
 }
 
+// Background-job status → colour tone: wait (still trying), ok (done), bad (gave up / failed)
+const JOB_TONE_BY_STATUS = {
+  pending: "wait",
+  waiting_sync: "wait",
+  waiting: "wait",
+  completed: "ok",
+  done: "ok",
+  failed: "bad",
+  expired: "bad",
+  sync_timeout: "bad",
+  needs_hr: "bad",
+  skipped: "neutral"
+};
+
+function jobStatusTone(status) {
+  return JOB_TONE_BY_STATUS[String(status || "").trim().toLowerCase()] || "neutral";
+}
+
+function jobStatusBadge(status, label) {
+  return `<span class="jobBadge ${jobStatusTone(status)}">${escapeHtml(label || status || "pending")}</span>`;
+}
+
 async function loadSnipeitAssignTasks() {
   return loadSnipeitAssignTasksList();
 }
@@ -2937,18 +2959,30 @@ function renderSnipeitAssignTasksList(listId, tasks, emptyText) {
 
   for (const task of tasks) {
     const row = document.createElement("div");
-    row.className = "snipeitPendingItem";
     const nextAt = Date.parse(task.nextAttemptAt || 0);
     const eta = Number.isNaN(nextAt) ? "-" : formatRelativeTime(nextAt - Date.now());
     const safeEmail = String(task.email || "").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
     const safeAssets = (task.assets || []).map((x) => x.asset_tag).join(", ").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
     const safeStatus = String(task.status || "pending").toLowerCase();
-    const canForce = safeStatus !== "completed";
+    // Only a task that is still trying can be forced (completed / expired are final)
+    const canForce = safeStatus === "pending";
+    const tone = jobStatusTone(safeStatus);
+    row.className = `snipeitPendingItem jobRow ${tone}`;
+    const attempts = Number(task.attempts || 0);
+    const badgeLabel = {
+      pending: attempts ? `Waiting for user · attempt ${attempts}` : "Waiting for user",
+      completed: "Assigned",
+      expired: "Timed out"
+    }[safeStatus] || safeStatus;
+    const timing = canForce
+      ? `Next check: ${task.nextAttemptAt || "-"} (${eta})`
+      : `Finished: ${task.completedAt || task.lastAttemptAt || "-"}`;
     row.innerHTML = `
       <div class="pendingMain">
-        <div class="assetTag">${safeEmail}</div>
+        <div class="jobHead"><div class="assetTag">${safeEmail}</div>${jobStatusBadge(safeStatus, badgeLabel)}</div>
         <div class="assetMeta">${safeAssets}</div>
-        <div class="assetMeta">Created: ${task.createdAt || "-"} | Next check: ${task.nextAttemptAt || "-"} (${eta}) | Status: ${task.status || "pending"}</div>
+        <div class="assetMeta">Created: ${task.createdAt || "-"} | ${timing}</div>
+        ${task.error ? `<div class="assetMeta${tone === "bad" ? " jobError" : ""}">Last result: ${escapeHtml(task.error)}</div>` : ""}
       </div>
       <div class="pendingActions">
         ${canForce ? `<button type="button" class="ghost small" data-action="force" data-id="${task.id}">Force Assign</button>` : ""}
@@ -3048,13 +3082,20 @@ function renderObjectIdJobsList(listId, jobs, emptyText) {
       .join("");
 
     const row = document.createElement("div");
-    row.className = "snipeitPendingItem";
+    const tone = jobStatusTone(status);
+    row.className = `snipeitPendingItem jobRow ${tone}`;
+    const badgeLabel = {
+      pending: `Searching · attempt ${Number(job.attempts || 0)}`,
+      completed: "Found",
+      expired: "Timed out",
+      failed: "Failed"
+    }[status] || status;
     row.innerHTML = `
       <div class="pendingMain">
-        <div class="assetTag">${escapeHtml(job.email)}</div>
-        <div class="assetMeta">PTO tenant: ${escapeHtml(job.tenant)} | Status: ${escapeHtml(status)} | Attempts: ${Number(job.attempts || 0)}</div>
+        <div class="jobHead"><div class="assetTag">${escapeHtml(job.email)}</div>${jobStatusBadge(status, badgeLabel)}</div>
+        <div class="assetMeta">PTO tenant: ${escapeHtml(job.tenant)} | Attempts: ${Number(job.attempts || 0)}</div>
         <div class="assetMeta">Created: ${escapeHtml(job.createdAt)} | ${escapeHtml(timing)}</div>
-        ${resultLine ? `<div class="assetMeta">${escapeHtml(resultLine)}</div>` : ""}
+        ${resultLine ? `<div class="assetMeta${tone === "bad" ? " jobError" : ""}">${escapeHtml(resultLine)}</div>` : ""}
         ${historyHtml ? `<details><summary class="assetMeta">History (${history.length})</summary>${historyHtml}</details>` : ""}
       </div>
       <div class="pendingActions">
@@ -3200,14 +3241,22 @@ function renderPtoPersonJobsList(listId, jobs) {
       .join("");
 
     const row = document.createElement("div");
-    row.className = "snipeitPendingItem";
+    const tone = jobStatusTone(job.status);
+    row.className = `snipeitPendingItem jobRow ${tone}`;
+    const errorClass = tone === "bad" ? " jobError" : "";
+    // A finished job (e.g. sync timeout) starts its orders right away; "waiting" only lasts until
+    // that call returns, or until the next worker pass (≤5 min) after a server restart.
+    const ordersStarting = !active && job.procurement === "waiting";
+    const procurementBadge = ordersStarting
+      ? jobStatusBadge("waiting", "Orders: starting")
+      : jobStatusBadge(job.procurement, describeProcurementState(job));
     row.innerHTML = `
       <div class="pendingMain">
-        <div class="assetTag">${escapeHtml(describePtoPersonStatus(job.status))}</div>
-        <div class="assetMeta">${escapeHtml(job.email)} | Attempts: ${Number(job.attempts || 0)} | ${escapeHtml(timing)}</div>
+        <div class="jobHead"><div class="assetTag">${escapeHtml(job.email)}</div>${jobStatusBadge(job.status, describePtoPersonStatus(job.status))}</div>
+        <div class="assetMeta">Attempts: ${Number(job.attempts || 0)} | ${escapeHtml(timing)}</div>
         ${resultLine ? `<div class="assetMeta">${escapeHtml(resultLine)}</div>` : ""}
-        ${job.error && resultParts.length ? `<div class="assetMeta">Last error: ${escapeHtml(job.error)}</div>` : ""}
-        <div class="assetMeta">${escapeHtml(describeProcurementState(job))}</div>
+        ${job.error && resultParts.length ? `<div class="assetMeta${errorClass}">Last error: ${escapeHtml(job.error)}</div>` : ""}
+        ${job.procurement ? `<div class="jobSub">${procurementBadge}</div>` : ""}
         ${historyHtml ? `<details><summary class="assetMeta">History (${history.length})</summary>${historyHtml}</details>` : ""}
       </div>
       <div class="pendingActions">
@@ -4803,6 +4852,21 @@ function setupActions() {
       email: el("email")?.value || ""
     }).catch(() => {});
     const task = getCurrentTask();
+    // Each company has its own Entra groups (often in another tenant): a manual
+    // company change swaps the groups for the new company's defaults. Only this
+    // user-driven "change" does it, so groups customised afterwards are kept.
+    if (task) {
+      const before = getTaskGroups(task).map((group) => group.id).join(",");
+      resetOnboardingGroupsToDefault();
+      const after = getTaskGroups(task).map((group) => group.id).join(",");
+      if (before !== after) {
+        const company = el("company").selectedOptions?.[0]?.textContent?.trim() || el("company").value;
+        const count = getTaskGroups(task).length;
+        el("status").textContent = count
+          ? `Groups changed to the ${count} default group${count === 1 ? "" : "s"} of ${company}`
+          : `Groups cleared: ${company} has no default groups`;
+      }
+    }
     renderOnboardingGroups(task);
     loadOnboardingDefaultGroupNames(task).catch(() => {});
   });

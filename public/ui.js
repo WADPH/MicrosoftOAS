@@ -322,9 +322,16 @@
     const groups = $("onboardingGroupsList")?.querySelectorAll(".groupTag").length || 0;
     setBadge("groups", groups ? String(groups) : "", "muted");
 
+    // Worst state wins: an error in the log or a failed job > a job still waiting
     const logErrors = $("onboardingLogsContainer")?.querySelectorAll(".logsEntry.error").length || 0;
-    const waiting = !$("taskBackgroundJobsSection")?.classList.contains("hidden");
-    setBadge("activity", logErrors ? "!" : waiting ? "•" : "", logErrors ? "error" : waiting ? "info" : "");
+    const jobs = $("taskBackgroundJobsSection");
+    const jobsShown = jobs && !jobs.classList.contains("hidden");
+    // hidden blocks keep the previous task's rows (app.js only hides them), so skip them
+    const failedJobs = jobsShown ? jobs.querySelectorAll(".settingsSubsection:not(.hidden) .jobRow.bad").length : 0;
+    const waitingJobs = jobsShown ? jobs.querySelectorAll(".settingsSubsection:not(.hidden) .jobRow.wait").length : 0;
+    if (logErrors || failedJobs) setBadge("activity", "!", "error");
+    else if (waitingJobs) setBadge("activity", "", "warn");
+    else setBadge("activity", "", "");
 
     // Offboarding
     const actions = (Boolean($("offboardingDeleteUser")?.checked) ? countChecked($("offboardingAccountsList")) : 0)

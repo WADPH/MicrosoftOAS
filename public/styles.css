@@ -2065,6 +2065,86 @@ body[data-theme="light"] .logoDark { display: none !important; }
   margin-top: 4px;
 }
 
+/* Background jobs (Snipe-IT assign, Object ID lookup, PTO user):
+   wait = still trying, ok = done, bad = gave up / failed */
+.jobRow {
+  border-left-width: 3px;
+}
+
+.jobRow.wait { border-left-color: var(--warning-fg); }
+.jobRow.ok   { border-left-color: var(--success-fg); }
+.jobRow.bad  {
+  border-left-color: var(--danger-solid);
+  background: color-mix(in srgb, var(--danger-bg) 55%, var(--surface-2));
+}
+
+.jobHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 2px;
+}
+
+.jobSub {
+  margin-top: 6px;
+}
+
+.jobBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.jobBadge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  flex: none;
+}
+
+.jobBadge.wait {
+  color: var(--warning-fg);
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+}
+
+/* still trying: the dot pulses */
+.jobBadge.wait::before {
+  animation: jobPulse 1.6s ease-in-out infinite;
+}
+
+.jobBadge.ok {
+  color: var(--success-fg);
+  background: var(--success-bg);
+  border-color: var(--success-border);
+}
+
+.jobBadge.bad {
+  color: var(--danger-fg);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.assetMeta.jobError {
+  color: var(--danger-fg);
+}
+
+@keyframes jobPulse {
+  50% { opacity: 0.25; }
+}
+
 .pendingActions,
 .pendingHeaderActions {
   display: flex;
