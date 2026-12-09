@@ -4,7 +4,6 @@ const state = {
   companyDomains: [],
   companyCodes: [],
   companyMatchers: [],
-  availableManagers: [],
   currentUser: null,
   userEditedLicenseSubject: false,
   userEditedLicenseBody: false,
@@ -36,8 +35,6 @@ const state = {
   selectedSnipeitModalType: null,
   selectedSnipeitAssetsDraft: [],
   onboardingGroupSelectionTouched: false,
-  managerLoading: false,
-  managerRequestId: 0,
   groupPicker: {
     context: null,
     onApply: null,
@@ -1977,10 +1974,12 @@ function formValue(value) {
 }
 
 // Mirrors ONBOARDING_REQUIRED_FIELDS in server/routes/tasks.js
-const ONBOARDING_REQUIRED_FIELD_IDS = ["fullName", "firstName", "lastName", "email", "startDate", "company", "companyDomain", "manager"];
+// emailLocal = the name part of the e-mail (the domain is companyDomain; #email holds the joined address)
+const ONBOARDING_REQUIRED_FIELD_IDS = ["fullName", "firstName", "lastName", "emailLocal", "startDate", "company", "companyDomain", "manager"];
 
 function validateOnboardingForm() {
   const invalid = [];
+  const wrongFormat = []; // filled in, but breaks a field rule (e.g. non-Latin name, manager not picked)
   for (const id of ONBOARDING_REQUIRED_FIELD_IDS) {
     const input = el(id);
     if (!input) continue;
@@ -1988,9 +1987,14 @@ function validateOnboardingForm() {
     // A legacy non-ISO start date can't be shown by the date picker but is kept on save (see buildPatchPayload)
     const storedStartDate = formValue(getCurrentTask()?.startDate);
     const keepsLegacyStartDate = id === "startDate" && !value && Boolean(storedStartDate) && !/^\d{4}-\d{2}-\d{2}$/.test(storedStartDate);
-    const ok = keepsLegacyStartDate || (Boolean(value) && (id !== "email" || value.includes("@")));
+    const rule = value && ONBOARDING_FIELD_RULES[id] ? ONBOARDING_FIELD_RULES[id](value) : true;
+    const ok = keepsLegacyStartDate || (Boolean(value) && rule === true);
     input.classList.toggle("fieldInvalid", !ok);
     if (!ok) invalid.push(input);
+    if (value && rule !== true) {
+      wrongFormat.push({ input, reason: rule });
+      showFieldHint(input, `${rule.charAt(0).toUpperCase()}${rule.slice(1)}.`);
+    }
   }
   const residency = el("isResident");
   if (residency) {
@@ -2007,12 +2011,16 @@ function validateOnboardingForm() {
   }
   if (invalid.length > 0) {
     invalid[0].focus();
-    const labels = invalid.map((input) => {
+    const labelOf = (input) => {
       const labelFor = input.id === "positionSelect" ? "position" : input.id;
       const label = document.querySelector(`label[for="${labelFor}"]`);
       return (label?.firstChild?.textContent || input.id).trim();
-    });
-    throw new Error(`Fill in required fields: ${labels.join(", ")}`);
+    };
+    const empty = invalid.filter((input) => !wrongFormat.some((row) => row.input === input));
+    const parts = [];
+    if (empty.length) parts.push(`Fill in required fields: ${empty.map(labelOf).join(", ")}`);
+    if (wrongFormat.length) parts.push(`Check: ${wrongFormat.map((row) => `${labelOf(row.input)} (${row.reason})`).join(", ")}`);
+    throw new Error(parts.join(". "));
   }
 }
 
@@ -2351,6 +2359,8 @@ function selectTask(id) {
 
   renderDomainOptions(task.companyDomain || state.companyDomains[0] || "");
   renderCompanyCodeOptions(task.companyCode || state.companyCodes[0] || "");
+  // Split the e-mail into name part @ domain, remember autofill sources, restore the picked manager
+  initOnboardingFormHelpers(task);
   state.licenseAvailability.available = null;
   renderLicenseControls(task);
 
@@ -2521,83 +2531,379 @@ async function loadOffboardingTasks() {
   }
 }
 
-async function loadManagerUsers(search = "") {
-  const requestId = ++state.managerRequestId;
-  state.managerLoading = true;
-  state.availableManagers = [];
-  renderManagerModal();
-  try {
-    const taskEmail = String(el("email")?.value || "").trim();
-    const users = await api(`/tasks/meta/users?search=${encodeURIComponent(String(search || ""))}&email=${encodeURIComponent(taskEmail)}`);
-    if (requestId !== state.managerRequestId) return;
-    state.availableManagers = Array.isArray(users) ? users : [];
-    el("managerModalError").textContent = "";
-  } catch (error) {
-    if (requestId !== state.managerRequestId) return;
-    state.availableManagers = [];
-    el("managerModalError").textContent = `Failed to load users: ${error.message}`;
-  } finally {
-    if (requestId === state.managerRequestId) {
-      state.managerLoading = false;
+// ---- Onboarding form: name / e-mail autofill, split e-mail, line manager picker -----------------
+//
+// Autofill rule: a filled-in field follows its source while it is empty or still holds the value
+// that was derived from the source's previous value. Once the user types something else it is
+// theirs and is left alone. Chain: Full name -> First / Last name (+ Azerbaijani name when PTO is
+// on) -> e-mail name part; Company domain -> Company (balance source).
+
+// Account name, first and last name: Latin letters and single spaces only
+const LATIN_NAME_RE = /^[A-Za-z]+(?: [A-Za-z]+)*$/;
+const LATIN_NAME_CHARS_RE = /^[A-Za-z ]*$/;
+const EMAIL_LOCAL_RE = /^[A-Za-z0-9._-]+$/;
+
+const onboardingAutofill = { fullName: "", firstName: "", lastName: "", domain: "" };
+
+// Same rules as the server (parser.js splitName / normalizeNamePart), so admin and HR agree
+function splitFullName(fullName) {
+  const parts = String(fullName || "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { firstName: "", lastName: "" };
+  return { firstName: parts[0], lastName: parts.slice(1).join(" ") };
+}
+
+function emailNamePart(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ".")
+    .replace(/^\.+|\.+$/g, "");
+}
+
+function emailLocalFromNames(firstName, lastName) {
+  return [emailNamePart(firstName), emailNamePart(lastName)].filter(Boolean).join(".");
+}
+
+function collapseSpaces(value) {
+  return String(value || "").trim().replace(/\s+/g, " ");
+}
+
+function matcherForDomain(domain) {
+  const target = String(domain || "").trim().toLowerCase();
+  if (!target) return null;
+  const matchers = Array.isArray(state.companyMatchers) ? state.companyMatchers : [];
+  return matchers.find((matcher) => String(matcher.domain || "").trim().toLowerCase() === target) || null;
+}
+
+/** The Company option that belongs to a domain (by Company matcher), or "". */
+function companyOptionForDomain(domain) {
+  const code = String(matcherForDomain(domain)?.code || "").trim().toUpperCase();
+  if (!code) return "";
+  const option = [...(el("company")?.options || [])].find((opt) => String(opt.value).trim().toUpperCase() === code);
+  return option ? option.value : "";
+}
+
+function tenantForDomain(domain) {
+  return normalizeTenantKey(matcherForDomain(domain)?.tenant || "");
+}
+
+/** Sets the field to `next` if it still follows its source (empty or equal to `previous`). */
+function followField(id, previous, next) {
+  const input = el(id);
+  if (!input) return false;
+  const current = String(input.value || "").trim();
+  if (current !== "" && current !== String(previous || "").trim()) return false;
+  if (current === next) return false;
+  input.value = next;
+  input.classList.remove("fieldInvalid");
+  return true;
+}
+
+// ---- e-mail: name part @ company domain ----
+
+/** Joins the two visible parts into #email (which the rest of the app reads). */
+function composeOnboardingEmail({ notify = false } = {}) {
+  const local = String(el("emailLocal")?.value || "").trim();
+  const domain = String(el("companyDomain")?.value || "").trim();
+  const email = el("email");
+  if (!email) return;
+  const next = local && domain ? `${local}@${domain}` : "";
+  if (email.value === next) return;
+  email.value = next;
+  // Existing listeners on #email refresh the license lookup and the default groups
+  if (notify) email.dispatchEvent(new Event("input"));
+}
+
+function splitEmailIntoParts(email) {
+  const value = String(email || "").trim();
+  const at = value.lastIndexOf("@");
+  if (at < 0) return { local: value, domain: "" };
+  return { local: value.slice(0, at), domain: value.slice(at + 1).toLowerCase() };
+}
+
+// ---- name fields: Latin only ----
+
+function showFieldHint(input, message) {
+  const field = input.closest(".field");
+  if (!field) return;
+  let hint = field.querySelector(".fieldHintError");
+  if (!message) {
+    hint?.remove();
+    return;
+  }
+  if (!hint) {
+    hint = document.createElement("p");
+    hint.className = "fieldHint fieldHintError";
+    hint.setAttribute("role", "alert");
+    field.appendChild(hint);
+  }
+  hint.textContent = message;
+}
+
+function setupLatinNameInput(input) {
+  if (!input || input.dataset.latinReady) return;
+  input.dataset.latinReady = "1";
+  const reject = () => showFieldHint(input, "Only Latin letters (A-Z) and spaces are allowed.");
+  // Typed characters
+  input.addEventListener("beforeinput", (event) => {
+    if (event.data && !LATIN_NAME_CHARS_RE.test(event.data)) {
+      event.preventDefault();
+      reject();
+    }
+  });
+  // Pasted text: refuse it whole rather than silently dropping letters from a name
+  input.addEventListener("paste", (event) => {
+    const text = event.clipboardData?.getData("text") || "";
+    if (!LATIN_NAME_CHARS_RE.test(text)) {
+      event.preventDefault();
+      reject();
+    }
+  });
+  input.addEventListener("input", () => {
+    if (LATIN_NAME_CHARS_RE.test(input.value)) showFieldHint(input, "");
+  });
+}
+
+// ---- reactions ----
+
+function onFullNameInput() {
+  const full = el("fullName").value;
+  const previous = splitFullName(onboardingAutofill.fullName);
+  const next = splitFullName(full);
+  followField("firstName", previous.firstName, next.firstName);
+  followField("lastName", previous.lastName, next.lastName);
+  if (state.pto?.enabled) {
+    followField("fullNameAzerbaijani", collapseSpaces(onboardingAutofill.fullName), collapseSpaces(full));
+  }
+  onboardingAutofill.fullName = full;
+  onNamePartsInput();
+}
+
+function onNamePartsInput() {
+  const firstName = el("firstName").value;
+  const lastName = el("lastName").value;
+  const previous = emailLocalFromNames(onboardingAutofill.firstName, onboardingAutofill.lastName);
+  const next = emailLocalFromNames(firstName, lastName);
+  if (followField("emailLocal", previous, next)) composeOnboardingEmail({ notify: true });
+  onboardingAutofill.firstName = firstName;
+  onboardingAutofill.lastName = lastName;
+}
+
+function onEmailLocalInput() {
+  const input = el("emailLocal");
+  // Someone typed or pasted a whole address: keep the name part, take the domain if it is configured
+  if (input.value.includes("@")) {
+    const { local, domain } = splitEmailIntoParts(input.value);
+    input.value = local;
+    const select = el("companyDomain");
+    if (domain && select && [...select.options].some((opt) => opt.value === domain) && select.value !== domain) {
+      select.value = domain;
+      select.dispatchEvent(new Event("change"));
     }
   }
-  if (requestId !== state.managerRequestId) return;
-  renderManagerModal();
+  const valid = !input.value.trim() || EMAIL_LOCAL_RE.test(input.value.trim());
+  showFieldHint(input, valid ? "" : "Use letters, digits, dots, hyphens or underscores.");
+  composeOnboardingEmail({ notify: true });
 }
 
-function renderManagerModal() {
-  const list = el("managerUserList");
+/** Runs first on a Company domain change (before the license / groups refresh). */
+function onCompanyDomainChange() {
+  const previousDomain = onboardingAutofill.domain;
+  const domain = el("companyDomain").value;
+  composeOnboardingEmail();
+
+  // Company (balance source) follows the domain while it still matches the previous domain
+  const company = el("company");
+  const previousCompany = companyOptionForDomain(previousDomain);
+  const nextCompany = companyOptionForDomain(domain);
+  if (company && nextCompany && company.value !== nextCompany && (!previousCompany || company.value === previousCompany)) {
+    company.value = nextCompany;
+    company.dispatchEvent(new Event("change")); // switches the groups and the license lookup
+  }
+
+  // The manager is searched in the employee's tenant: another tenant means another manager
+  if (tenantForDomain(previousDomain) !== tenantForDomain(domain) && el("manager").value.trim()) {
+    setManager(null);
+    el("status").textContent = "Line manager cleared: the new domain belongs to another tenant";
+  }
+  onboardingAutofill.domain = domain;
+}
+
+/** Called by selectTask after the fields are filled: split the e-mail, reset the autofill memory. */
+function initOnboardingFormHelpers(task) {
+  const { local, domain } = splitEmailIntoParts(formValue(task?.email));
+  const select = el("companyDomain");
+  // The address is the truth: show its domain even if Company domain says otherwise
+  if (select && domain && select.value !== domain) renderDomainOptions(domain);
+  setInputValue("emailLocal", local);
+  composeOnboardingEmail();
+
+  onboardingAutofill.fullName = el("fullName").value;
+  onboardingAutofill.firstName = el("firstName").value;
+  onboardingAutofill.lastName = el("lastName").value;
+  onboardingAutofill.domain = select?.value || "";
+
+  for (const id of ["fullName", "firstName", "lastName", "emailLocal", "manager"]) {
+    const input = el(id);
+    if (input) showFieldHint(input, "");
+  }
+  // An older task's stored manager stays valid while its text is unchanged (it has no UPN yet)
+  managerPicker.committedName = String(formValue(task?.manager) || "").trim();
+  setInputValue("managerUpn", task?.managerUpn || "");
+  closeManagerSuggest();
+}
+
+// ---- Line manager: search-as-you-type, pick only ----
+
+const managerPicker = { committedName: "", requestId: 0, timer: null, users: [], active: -1 };
+
+/** Valid only when the text is a picked person (or an older task's stored, unchanged manager). */
+function isManagerPicked() {
+  const name = String(el("manager")?.value || "").trim();
+  return Boolean(name) && name === managerPicker.committedName;
+}
+
+function setManager(user) {
+  const input = el("manager");
+  const name = user ? String(user.displayName || user.mail || "").trim() : "";
+  input.value = name;
+  setInputValue("managerUpn", user ? String(user.userPrincipalName || user.mail || "").trim().toLowerCase() : "");
+  managerPicker.committedName = name;
+  input.classList.remove("fieldInvalid");
+  showFieldHint(input, "");
+  closeManagerSuggest();
+}
+
+function closeManagerSuggest() {
+  const list = el("managerSuggest");
+  if (list) {
+    list.classList.add("hidden");
+    list.innerHTML = "";
+  }
+  el("manager")?.setAttribute("aria-expanded", "false");
+  el("manager")?.removeAttribute("aria-activedescendant");
+  managerPicker.active = -1;
+}
+
+function renderManagerSuggest(message) {
+  const list = el("managerSuggest");
+  const input = el("manager");
+  if (!list || !input) return;
   list.innerHTML = "";
-
-  if (state.managerLoading) {
-    renderListLoadingState("managerUserList", "Loading users...");
-    return;
-  }
-
-  if (!Array.isArray(state.availableManagers) || state.availableManagers.length === 0) {
+  if (message) {
     const empty = document.createElement("div");
-    empty.className = "managerEmpty";
-    empty.textContent = el("managerSearch").value.trim()
-      ? "No matching users found."
-      : "Use search to find tenant users by name or email.";
+    empty.className = "comboEmpty";
+    empty.textContent = message;
     list.appendChild(empty);
-    return;
   }
+  managerPicker.users.forEach((user, index) => {
+    const option = document.createElement("div");
+    option.id = `managerOption${index}`;
+    option.className = `comboOption${index === managerPicker.active ? " active" : ""}`;
+    option.setAttribute("role", "option");
+    option.setAttribute("aria-selected", index === managerPicker.active ? "true" : "false");
+    const name = document.createElement("div");
+    name.className = "comboOptionTitle";
+    name.textContent = user.displayName || user.mail || "Unnamed user";
+    const meta = document.createElement("div");
+    meta.className = "comboOptionMeta";
+    meta.textContent = user.mail || user.userPrincipalName || "";
+    option.append(name, meta);
+    // mousedown, not click: picking must happen before the input's blur closes the list
+    option.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      setManager(user);
+    });
+    list.appendChild(option);
+  });
+  list.classList.remove("hidden");
+  input.setAttribute("aria-expanded", "true");
+  if (managerPicker.active >= 0) input.setAttribute("aria-activedescendant", `managerOption${managerPicker.active}`);
+  else input.removeAttribute("aria-activedescendant");
+}
 
-  for (const user of state.availableManagers) {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "managerItem";
-    item.onclick = () => {
-      const managerDisplay = user.displayName || user.mail || "";
-      el("manager").value = managerDisplay;
-      closeManagerModal();
-      el("status").textContent = `Manager set to ${managerDisplay}`;
-    };
-
-    const title = document.createElement("div");
-    title.textContent = user.displayName || user.mail || "Unnamed user";
-    const subtitle = document.createElement("div");
-    subtitle.className = "subtitle";
-    subtitle.textContent = [user.mail, user.givenName, user.surname].filter(Boolean).join(" · ");
-    item.appendChild(title);
-    item.appendChild(subtitle);
-    list.appendChild(item);
+async function searchManagers(query) {
+  const requestId = ++managerPicker.requestId;
+  managerPicker.users = [];
+  managerPicker.active = -1;
+  renderManagerSuggest("Searching…");
+  try {
+    // The tenant is chosen by the e-mail's domain: the manager comes from the employee's tenant
+    const tenantEmail = `user@${String(el("companyDomain")?.value || "").trim()}`;
+    const users = await api(`/tasks/meta/users?search=${encodeURIComponent(query)}&email=${encodeURIComponent(tenantEmail)}`);
+    if (requestId !== managerPicker.requestId) return;
+    managerPicker.users = (Array.isArray(users) ? users : []).slice(0, 8);
+    renderManagerSuggest(managerPicker.users.length ? "" : "No matching users in this tenant");
+  } catch (error) {
+    if (requestId !== managerPicker.requestId) return;
+    renderManagerSuggest(`Search failed: ${error.message}`);
   }
 }
 
-function openManagerModal() {
-  el("managerModal").classList.remove("hidden");
-  el("managerModal").setAttribute("aria-hidden", "false");
-  el("managerSearch").value = "";
-  loadManagerUsers();
-  el("managerSearch").focus();
+function setupManagerPicker() {
+  const input = el("manager");
+  if (!input || input.dataset.pickerReady) return;
+  input.dataset.pickerReady = "1";
+
+  input.addEventListener("input", () => {
+    showFieldHint(input, "");
+    clearTimeout(managerPicker.timer);
+    const query = input.value.trim();
+    if (query.length < 2) {
+      managerPicker.requestId += 1;
+      closeManagerSuggest();
+      return;
+    }
+    managerPicker.timer = setTimeout(() => searchManagers(query), 250);
+  });
+
+  input.addEventListener("keydown", (event) => {
+    const open = !el("managerSuggest").classList.contains("hidden");
+    const count = managerPicker.users.length;
+    if (event.key === "ArrowDown" && open && count) {
+      managerPicker.active = (managerPicker.active + 1) % count;
+      renderManagerSuggest("");
+      event.preventDefault();
+    } else if (event.key === "ArrowUp" && open && count) {
+      managerPicker.active = (managerPicker.active - 1 + count) % count;
+      renderManagerSuggest("");
+      event.preventDefault();
+    } else if (event.key === "Enter" && open && managerPicker.active >= 0) {
+      setManager(managerPicker.users[managerPicker.active]);
+      event.preventDefault();
+    } else if (event.key === "Escape" && open) {
+      closeManagerSuggest();
+      event.preventDefault();
+    }
+  });
+
+  input.addEventListener("blur", () => {
+    closeManagerSuggest();
+    if (input.value.trim() && !isManagerPicked()) {
+      input.classList.add("fieldInvalid");
+      showFieldHint(input, "Choose a person from the suggestions; free text is not accepted.");
+    }
+  });
 }
 
-function closeManagerModal() {
-  el("managerModal").classList.add("hidden");
-  el("managerModal").setAttribute("aria-hidden", "true");
+function setupOnboardingFormHelpers() {
+  for (const id of ["fullName", "firstName", "lastName"]) setupLatinNameInput(el(id));
+  el("fullName")?.addEventListener("input", onFullNameInput);
+  el("firstName")?.addEventListener("input", onNamePartsInput);
+  el("lastName")?.addEventListener("input", onNamePartsInput);
+  el("emailLocal")?.addEventListener("input", onEmailLocalInput);
+  setupManagerPicker();
 }
+
+// Field-specific checks used by validateOnboardingForm (beyond "not empty")
+const ONBOARDING_FIELD_RULES = {
+  fullName: (value) => LATIN_NAME_RE.test(value) || "Latin letters only",
+  firstName: (value) => LATIN_NAME_RE.test(value) || "Latin letters only",
+  lastName: (value) => LATIN_NAME_RE.test(value) || "Latin letters only",
+  emailLocal: (value) => EMAIL_LOCAL_RE.test(value) || "letters, digits, dots, hyphens or underscores only",
+  manager: () => isManagerPicked() || "pick a person from the suggestions"
+};
 
 function renderZammadAgentList() {
   const list = el("zammadAgentList");
@@ -4011,16 +4317,6 @@ async function saveSettings() {
   el("settingsStatus").textContent = "Settings saved";
 }
 
-function updateEmailFromDomain() {
-  const first = el("firstName").value.trim();
-  const last = el("lastName").value.trim();
-  const domain = el("companyDomain").value.trim();
-  if (first && last && domain) {
-    const newEmail = `${first}.${last}@${domain}`.toLowerCase();
-    el("email").value = newEmail;
-  }
-}
-
 function buildPatchPayload() {
   const selectedSnipeitAssets = state.snipeitConfig.enabled
     ? getSelectedSnipeitAssets().filter((asset, index, arr) => arr.findIndex((x) => Number(x.id) === Number(asset.id)) === index)
@@ -4037,6 +4333,7 @@ function buildPatchPayload() {
     position: getPositionValue(),
     phone: el("phone").value.trim(),
     manager: el("manager").value.trim(),
+    managerUpn: String(el("managerUpn")?.value || "").trim(),
     note: el("note").value.trim(),
     userTempPass: el("userTempPass").value,
     isResident: el("isResident").value === "" ? null : el("isResident").value === "true",
@@ -4279,28 +4576,9 @@ function setupActions() {
     state.userEditedAssetsBody = true;
   });
 
-  const managerButton = el("changeManagerBtn");
-  if (managerButton) {
-    managerButton.onclick = () => openManagerModal();
-  }
   setupPasswordToggle("userTempPass", "toggleUserTempPassBtn");
-
-  const managerSearch = el("managerSearch");
-  if (managerSearch) {
-    managerSearch.addEventListener("input", () => {
-      loadManagerUsers(managerSearch.value.trim());
-    });
-  }
-
-  const managerModalClose = el("managerModalClose");
-  if (managerModalClose) {
-    managerModalClose.onclick = () => closeManagerModal();
-  }
-
-  const managerModalOverlay = el("managerModalOverlay");
-  if (managerModalOverlay) {
-    managerModalOverlay.onclick = () => closeManagerModal();
-  }
+  // Name -> e-mail autofill, split e-mail, Latin-only names, line manager picker
+  setupOnboardingFormHelpers();
 
   const chooseOnboardingGroupBtn = el("chooseOnboardingGroupBtn");
   if (chooseOnboardingGroupBtn) {
@@ -4835,7 +5113,7 @@ function setupActions() {
   }
 
   el("companyDomain").addEventListener("change", () => {
-    updateEmailFromDomain();
+    onCompanyDomainChange();
     loadLicenseAvailability({
       companyDomain: el("companyDomain")?.value || "",
       companyCode: el("company")?.value || "",

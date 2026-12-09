@@ -504,6 +504,42 @@ function debouncedSearch(value) {
   }, 300);
 }
 
+// Full name becomes the account name and e-mail: Latin letters and single spaces only
+const LATIN_NAME_RE = /^[A-Za-z]+(?: [A-Za-z]+)*$/;
+const LATIN_NAME_CHARS_RE = /^[A-Za-z ]*$/;
+
+function setupLatinNameInput(input, hint) {
+  if (!input) return;
+  const defaultHint = hint ? hint.textContent : "";
+  const reject = () => {
+    if (!hint) return;
+    hint.textContent = "Only Latin letters (A-Z) and spaces are allowed.";
+    hint.classList.add("fieldHintError");
+  };
+  const reset = () => {
+    if (!hint) return;
+    hint.textContent = defaultHint;
+    hint.classList.remove("fieldHintError");
+  };
+  input.addEventListener("beforeinput", (event) => {
+    if (event.data && !LATIN_NAME_CHARS_RE.test(event.data)) {
+      event.preventDefault();
+      reject();
+    }
+  });
+  // Refuse a pasted name with other characters whole, rather than silently dropping letters
+  input.addEventListener("paste", (event) => {
+    const text = event.clipboardData?.getData("text") || "";
+    if (!LATIN_NAME_CHARS_RE.test(text)) {
+      event.preventDefault();
+      reject();
+    }
+  });
+  input.addEventListener("input", () => {
+    if (LATIN_NAME_CHARS_RE.test(input.value)) reset();
+  });
+}
+
 async function submitOnboarding() {
   const statusEl = byId("hrOnboardingStatus");
   statusEl.textContent = "";
@@ -514,6 +550,8 @@ async function submitOnboarding() {
     position: getPositionValue(),
     phone: byId("hrPhone").value.trim(),
     manager: byId("hrManager").value.trim(),
+    // UPN of the picked manager: approve assigns the manager by it (a name can be ambiguous)
+    managerUpn: String(state.selectedManager?.userPrincipalName || state.selectedManager?.mail || "").trim(),
     startDate: byId("hrStartDate").value,
     isResident: residencyValue === "" ? null : residencyValue === "true",
     fullNameAzerbaijani: byId("hrFullNameAzerbaijani").value.trim(),
@@ -546,6 +584,11 @@ async function submitOnboarding() {
   }
   if (!allValid) {
     statusEl.textContent = "Please fill in all required fields.";
+    return;
+  }
+  if (!LATIN_NAME_RE.test(payload.fullName)) {
+    markFieldValidity(byId("hrFullName"), false);
+    statusEl.textContent = "Full name may contain only Latin letters (A-Z) and spaces.";
     return;
   }
   if (state.ptoEnabled && payload.leaveDate && payload.leaveDate <= payload.startDate) {
@@ -676,6 +719,7 @@ function init() {
   ["hrFullName", "hrPosition", "hrPhone"].forEach((id) => {
     byId(id).addEventListener("input", clearFieldInvalid);
   });
+  setupLatinNameInput(byId("hrFullName"), byId("hrFullNameHint"));
   ["hrOnboardingCompany", "hrOffboardingCompany", "hrResidency"].forEach((id) => {
     byId(id).addEventListener("change", clearFieldInvalid);
   });

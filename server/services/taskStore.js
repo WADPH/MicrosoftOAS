@@ -196,6 +196,8 @@ function normalizeTask(task = {}) {
     position: normalizeString(task.position),
     phone: normalizeString(task.phone),
     manager: normalizeString(task.manager),
+    // UPN of the manager picked from the tenant: approve assigns by it (the name alone can be ambiguous)
+    managerUpn: String(task.managerUpn || "").trim().toLowerCase(),
     note: String(task.note || "").trim(),
     userTempPass: normalizeTempPass(task.userTempPass),
     errorMessage: String(task.errorMessage || "").trim(),

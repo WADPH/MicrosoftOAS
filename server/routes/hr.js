@@ -135,10 +135,16 @@ router.post("/onboarding", (req, res) => {
   const position = String(body.position || "").trim();
   const phone = String(body.phone || "").trim();
   const manager = String(body.manager || "").trim();
+  const managerUpn = String(body.managerUpn || "").trim().toLowerCase();
   const startDate = String(body.startDate || "").trim();
 
   if (!fullName || !companyKey || !manager || !startDate) {
     return res.status(400).json({ ok: false, error: "Name Surname, Company, Line Manager and Date are required" });
+  }
+
+  // The name becomes the account name and e-mail: Latin letters only (the Azerbaijani spelling has its own field)
+  if (!/^[A-Za-z]+(?: [A-Za-z]+)*$/.test(fullName)) {
+    return res.status(400).json({ ok: false, error: "Name Surname may contain only Latin letters (A-Z) and spaces" });
   }
 
   // PTO creates the user from these values, so Position is compulsory while PTO is on
@@ -187,6 +193,7 @@ router.post("/onboarding", (req, res) => {
     position,
     phone,
     manager,
+    managerUpn,
     startDate,
     email,
     skipLicense: false,

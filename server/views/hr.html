@@ -62,8 +62,9 @@
         </div>
 
         <div class="field">
-          <label for="hrFullName">Full name</label>
-          <input id="hrFullName" type="text" placeholder="Name Surname" />
+          <label for="hrFullName">Full name <span class="labelHint">Latin letters only</span></label>
+          <input id="hrFullName" type="text" placeholder="Name Surname" autocomplete="off" spellcheck="false" aria-describedby="hrFullNameHint" />
+          <p id="hrFullNameHint" class="fieldHint">Use Latin letters (A-Z); the Azerbaijani spelling has its own field.</p>
         </div>
 
         <div class="grid2">

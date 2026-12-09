@@ -311,17 +311,18 @@
                     </div>
                     <div class="formSectionBody">
                       <div class="field">
-                        <label for="fullName">Full name<span class="requiredMark" aria-hidden="true">*</span></label>
-                        <input id="fullName" type="text" />
+                        <label for="fullName">Full name<span class="requiredMark" aria-hidden="true">*</span> <span class="labelHint">Latin letters only</span></label>
+                        <input id="fullName" type="text" autocomplete="off" spellcheck="false" placeholder="John Doe" data-latin-name />
+                        <p class="fieldHint">First name, last name and the e-mail are filled in from it.</p>
                       </div>
                       <div class="grid2">
                         <div class="field">
                           <label for="firstName">First name<span class="requiredMark" aria-hidden="true">*</span></label>
-                          <input id="firstName" type="text" />
+                          <input id="firstName" type="text" autocomplete="off" spellcheck="false" data-latin-name />
                         </div>
                         <div class="field">
                           <label for="lastName">Last name<span class="requiredMark" aria-hidden="true">*</span></label>
-                          <input id="lastName" type="text" />
+                          <input id="lastName" type="text" autocomplete="off" spellcheck="false" data-latin-name />
                         </div>
                       </div>
                     </div>
@@ -333,15 +334,17 @@
                       <p class="metaSmall">Sign-in name, domain and initial password</p>
                     </div>
                     <div class="formSectionBody">
-                      <div class="grid2">
-                        <div class="field">
-                          <label for="email">UPN / Email<span class="requiredMark" aria-hidden="true">*</span></label>
-                          <input id="email" type="text" />
+                      <div class="field">
+                        <label for="emailLocal">UPN / Email<span class="requiredMark" aria-hidden="true">*</span></label>
+                        <!-- name part @ company domain; #email holds the joined address for the rest of the app -->
+                        <div class="emailCombo">
+                          <input id="emailLocal" type="text" autocomplete="off" spellcheck="false" placeholder="john.doe" aria-describedby="emailHint" />
+                          <span class="emailAt" aria-hidden="true">@</span>
+                          <label for="companyDomain" class="srOnly">Company domain</label>
+                          <select id="companyDomain" title="Company domain"></select>
                         </div>
-                        <div class="field">
-                          <label for="companyDomain">Company domain<span class="requiredMark" aria-hidden="true">*</span></label>
-                          <select id="companyDomain"></select>
-                        </div>
+                        <input id="email" type="hidden" />
+                        <p id="emailHint" class="fieldHint">The part before "@"; the domain is the company domain.</p>
                       </div>
                       <div class="field">
                         <label for="userTempPass">Password <span class="labelHint">leave empty to keep the default</span></label>
@@ -380,10 +383,15 @@
                       </div>
                       <div class="field">
                         <label for="manager">Line manager<span class="requiredMark" aria-hidden="true">*</span></label>
-                        <div class="managerRow">
-                          <input id="manager" type="text" />
-                          <button id="changeManagerBtn" type="button" class="ghost">Change</button>
+                        <!-- type to search the employee's tenant; only a person picked from the list is accepted -->
+                        <div class="combo">
+                          <input id="manager" type="text" autocomplete="off" spellcheck="false"
+                                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="managerSuggest"
+                                 placeholder="Start typing a name" aria-describedby="managerHint" />
+                          <div id="managerSuggest" class="comboList hidden" role="listbox" aria-label="Matching users"></div>
                         </div>
+                        <input id="managerUpn" type="hidden" />
+                        <p id="managerHint" class="fieldHint">Pick a person from the suggestions.</p>
                       </div>
 
                       <div id="ptoFields" class="ptoGroup hidden">
@@ -1217,27 +1225,6 @@
         <div class="actions">
           <button id="taskSortResetBtn" type="button" class="ghost">Reset</button>
         </div>
-      </div>
-    </div>
-
-    <div id="managerModal" class="modal hidden" aria-hidden="true">
-      <div id="managerModalOverlay" class="modalOverlay"></div>
-      <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="managerModalTitle">
-        <div class="modalHeader">
-          <div>
-            <h3 id="managerModalTitle">Choose line manager</h3>
-            <p class="metaSmall">Search tenant users and pick the manager</p>
-          </div>
-          <button id="managerModalClose" class="modalClose" type="button" aria-label="Close">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-          </button>
-        </div>
-        <div class="field">
-          <label for="managerSearch" class="srOnly">Search users</label>
-          <input id="managerSearch" type="search" class="searchInput" placeholder="Search by name, surname or email" />
-        </div>
-        <div id="managerUserList" class="managerList"></div>
-        <p id="managerModalError" class="meta errorText"></p>
       </div>
     </div>
 

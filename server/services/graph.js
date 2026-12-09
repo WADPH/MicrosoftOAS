@@ -209,9 +209,28 @@ async function findUserByDisplayName(displayName, tenantKey) {
   return users[0] || null;
 }
 
-async function assignManager(userIdentifier, managerDisplayName, tenantKey) {
+/**
+ * Sets the user's manager. With managerUpn (picked from the tenant in the UI) the lookup is exact;
+ * without it (older tasks) the manager is searched by display name.
+ */
+async function assignManager(userIdentifier, managerDisplayName, tenantKey, managerUpn = "") {
   try {
-    const manager = await findUserByDisplayName(managerDisplayName, tenantKey);
+    const upn = String(managerUpn || "").trim();
+    let manager = null;
+    if (upn) {
+      try {
+        manager = await graphRequest("GET", `/users/${encodeURIComponent(upn)}?$select=id,displayName,mail`, null, tenantKey);
+      } catch (error) {
+        if (error.status !== 404) throw error;
+      }
+      if (!manager || !manager.id) {
+        // No fallback to the name: the UPN was chosen on purpose, a name match could be someone else
+        console.log(`[graph] Manager not found by UPN: ${upn}`);
+        return { success: false, reason: `Manager not found: ${managerDisplayName || upn} (${upn})` };
+      }
+    } else {
+      manager = await findUserByDisplayName(managerDisplayName, tenantKey);
+    }
     if (!manager || !manager.id) {
       console.log(`[graph] Manager not found for: ${managerDisplayName}`);
       return { success: false, reason: `Manager not found: ${managerDisplayName}` };

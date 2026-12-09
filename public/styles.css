@@ -594,6 +594,147 @@ textarea.fieldInvalid {
   align-items: center;
 }
 
+/* Hint under a field; turns red when it reports a problem */
+.fieldHint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-3);
+}
+
+.fieldHint.fieldHintError {
+  color: var(--danger-fg);
+}
+
+/* the error hint replaces the neutral one while shown */
+.fieldHint:has(~ .fieldHintError) {
+  display: none;
+}
+
+/* E-mail: [name part] @ [company domain] as one control */
+.emailCombo {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+
+.emailCombo:hover {
+  border-color: var(--text-3);
+}
+
+.emailCombo:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.emailCombo:has(.fieldInvalid) {
+  border-color: var(--danger-solid);
+  box-shadow: 0 0 0 3px var(--danger-bg);
+}
+
+.emailCombo > input,
+.emailCombo > select {
+  border: 0;
+  box-shadow: none;
+  background-color: transparent;
+}
+
+.emailCombo > input:focus,
+.emailCombo > select:focus {
+  box-shadow: none;
+}
+
+.emailCombo > input {
+  flex: 1 1 55%;
+  min-width: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.emailCombo > select {
+  flex: 1 1 45%;
+  min-width: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  color: var(--text-2);
+}
+
+.emailAt {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0 10px;
+  color: var(--text-3);
+  font-weight: 500;
+  background: var(--surface-2);
+  border-inline: 1px solid var(--border);
+  user-select: none;
+}
+
+/* Combobox: search-as-you-type with a suggestion list (line manager) */
+.combo {
+  position: relative;
+}
+
+.comboList {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+
+.comboOption {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.comboOption:hover,
+.comboOption.active {
+  background: var(--surface-3);
+}
+
+.comboOption.active {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.comboOptionTitle {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.comboOptionMeta {
+  font-size: 12.5px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comboEmpty {
+  padding: 10px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.comboEmpty + .comboOption {
+  margin-top: 2px;
+}
+
 .managerRow > button,
 .employeePick > button {
   height: var(--control-h);

@@ -510,6 +510,7 @@ router.patch("/:id", async (req, res) => {
     "position",
     "phone",
     "manager",
+    "managerUpn",
     "note",
     "userTempPass",
     "startDate",
@@ -761,7 +762,7 @@ router.post("/:id/approve", async (req, res) => {
     const userIdentifier = (user && user.id) ? user.id : existingTask.email;
     if (task.manager && String(task.manager).trim() && task.manager !== "not specified") {
       try {
-        const managerResult = await assignManager(userIdentifier, task.manager, tenantKey);
+        const managerResult = await assignManager(userIdentifier, task.manager, tenantKey, task.managerUpn);
         if (managerResult.success) {
           console.log("[approve] Manager assigned successfully");
           steps.push({ step: "manager", action: "assigned", success: true });
