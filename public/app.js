@@ -22,18 +22,22 @@ const state = {
     tenant: "",
     found: false
   },
-  snipeitConfig: {
+  // Inventory system chosen in Settings (Snipe-IT or AMS); see loadInventoryConfig
+  inventoryConfig: {
     enabled: false,
+    provider: "",
+    label: "Inventory",
     url: "",
-    laptopPrefix: "PC-",
-    monitorPrefix: "MN-",
+    laptopPrefix: "",
+    monitorPrefix: "",
+    checkinStatus: "",
     checkIntervalMs: 15 * 60 * 1000
   },
-  availableSnipeitAssets: [],
-  snipeitAssetLoading: false,
-  snipeitAssetRequestId: 0,
-  selectedSnipeitModalType: null,
-  selectedSnipeitAssetsDraft: [],
+  availableInventoryAssets: [],
+  inventoryAssetLoading: false,
+  inventoryAssetRequestId: 0,
+  selectedInventoryModalType: null,
+  selectedInventoryAssetsDraft: [],
   onboardingGroupSelectionTouched: false,
   groupPicker: {
     context: null,
@@ -62,7 +66,9 @@ const state = {
     usersLoading: false,
     userRequestId: 0,
     relatedAccounts: [],
-    snipeitAssets: [],
+    inventoryAssets: [],
+    // AMS only: accessories the leaver holds (check-in-all returns them with the assets)
+    inventoryAccessories: [],
     deleteUser: true,
     sendLicenseCancelEmail: true,
     licenseCancelMail: {
@@ -205,7 +211,7 @@ async function initApp() {
   showAppScreen();
 
   // Non-critical data is loaded in background to keep initial load responsive.
-  loadSnipeitConfig().catch(() => {});
+  loadInventoryConfig().catch(() => {});
   loadFeatureFlags().catch(() => {});
   loadPtoMeta().catch(() => {});
   loadOffboardingMeta().catch(() => {});
@@ -634,8 +640,8 @@ function setAppView(view) {
   if (inProgress) renderProgressView();
 }
 
-function getSelectedSnipeitAssets(task = getCurrentTask()) {
-  return Array.isArray(task?.snipeitAssets) ? task.snipeitAssets : [];
+function getSelectedInventoryAssets(task = getCurrentTask()) {
+  return Array.isArray(task?.inventoryAssets) ? task.inventoryAssets : [];
 }
 
 function renderLicenseControls(task = getCurrentTask()) {
@@ -769,11 +775,11 @@ function renderOffboardingAccounts() {
 }
 
 function renderOffboardingAssets() {
-  const section = el("offboardingSnipeitSection");
+  const section = el("offboardingInventorySection");
   const list = el("offboardingAssetsList");
   if (!section || !list) return;
 
-  const enabled = Boolean(state.snipeitConfig?.enabled);
+  const enabled = Boolean(state.inventoryConfig?.enabled);
   section.classList.toggle("hidden", !enabled);
   list.innerHTML = "";
 
@@ -782,27 +788,55 @@ function renderOffboardingAssets() {
     return;
   }
 
-  const assets = Array.isArray(state.offboarding.snipeitAssets) ? state.offboarding.snipeitAssets : [];
-  if (assets.length === 0) {
-    list.innerHTML = `<div class="managerEmpty">No assigned SnipeIT assets found.</div>`;
+  const assets = Array.isArray(state.offboarding.inventoryAssets) ? state.offboarding.inventoryAssets : [];
+  const accessories = Array.isArray(state.offboarding.inventoryAccessories) ? state.offboarding.inventoryAccessories : [];
+  if (assets.length === 0 && accessories.length === 0) {
+    list.innerHTML = `<div class="managerEmpty">No assigned ${escapeHtml(state.inventoryConfig.label)} assets found.</div>`;
     updateOffboardingPreview();
     return;
   }
 
+  // AMS takes back everything at once, so its list is read-only; Snipe-IT checks in what is ticked
+  const readOnly = state.inventoryConfig.provider === "ams";
   for (const asset of assets) {
+    if (readOnly) {
+      const row = document.createElement("div");
+      row.className = "inventorySelectedItem";
+      row.innerHTML = `
+        <div class="assetTag">${escapeHtml(inventoryAssetTitle(asset))}${asset.type ? ` <span class="metaSmall">${escapeHtml(String(asset.type).toUpperCase())}</span>` : ""}</div>
+        <div class="assetMeta">${escapeHtml(inventoryAssetMeta(asset))}</div>
+      `;
+      list.appendChild(row);
+      continue;
+    }
     const row = document.createElement("label");
     row.className = "checkTile offboardingCheckTile";
     row.innerHTML = `
-      <input type="checkbox" class="offboardingAssetCheck" data-id="${asset.id}" ${asset.selected ? "checked" : ""} />
+      <input type="checkbox" class="offboardingAssetCheck" data-id="${escapeHtml(asset.id)}" ${asset.selected ? "checked" : ""} />
       <span class="checkMark" aria-hidden="true"></span>
       <div>
-        <div class="checkText">${String(asset.asset_tag || "").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</div>
-        <div class="assetMeta">${[asset.model, asset.companyName, asset.notes].filter(Boolean).join(" · ").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</div>
+        <div class="checkText">${escapeHtml(inventoryAssetTitle(asset))}</div>
+        <div class="assetMeta">${escapeHtml(inventoryAssetMeta(asset))}</div>
       </div>
     `;
     list.appendChild(row);
   }
+  for (const accessory of accessories) {
+    const row = document.createElement("div");
+    row.className = "inventorySelectedItem";
+    row.innerHTML = `
+      <div class="assetTag">${escapeHtml(accessory.name)}${accessory.quantity > 1 ? ` × ${escapeHtml(accessory.quantity)}` : ""} <span class="metaSmall">ACCESSORY</span></div>
+      <div class="assetMeta">${escapeHtml(accessory.category || "")}</div>
+    `;
+    list.appendChild(row);
+  }
   updateOffboardingPreview();
+}
+
+// Assets the run will check in: Snipe-IT the ticked ones, AMS everything listed
+function getOffboardingAssetsToCheckin() {
+  const assets = Array.isArray(state.offboarding.inventoryAssets) ? state.offboarding.inventoryAssets : [];
+  return state.inventoryConfig.provider === "ams" ? assets : assets.filter((row) => row.selected);
 }
 
 function updateOffboardingPreview() {
@@ -810,7 +844,13 @@ function updateOffboardingPreview() {
   if (!box) return;
   const deleteUser = Boolean(el("offboardingDeleteUser")?.checked);
   const accountCount = state.offboarding.relatedAccounts.filter((row) => row.selected).length;
-  const assetCount = state.offboarding.snipeitAssets.filter((row) => row.selected).length;
+  const assetCount = state.inventoryConfig.enabled ? getOffboardingAssetsToCheckin().length : 0;
+  const accessoryCount = state.inventoryConfig.provider === "ams"
+    ? state.offboarding.inventoryAccessories.reduce((sum, row) => sum + (Number(row.quantity) || 1), 0)
+    : 0;
+  const checkinText = state.inventoryConfig.provider === "ams"
+    ? `${assetCount} → ${state.inventoryConfig.checkinStatus || "In storage"}${accessoryCount ? `, accessories: ${accessoryCount}` : ""}`
+    : String(assetCount);
   const user = state.offboarding.selectedUser;
   if (!user) {
     box.textContent = "No actions selected yet.";
@@ -818,7 +858,7 @@ function updateOffboardingPreview() {
   }
   box.innerHTML = `
     <div class="assetTag">${String(user.userPrincipalName || user.mail || "").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</div>
-    <div class="assetMeta">Delete accounts: ${deleteUser ? accountCount : 0} | Checkin assets: ${assetCount} | License email: ${state.offboarding.sendLicenseCancelEmail ? "on" : "off"}</div>
+    <div class="assetMeta">Delete accounts: ${deleteUser ? accountCount : 0} | Checkin assets: ${escapeHtml(checkinText)} | License email: ${state.offboarding.sendLicenseCancelEmail ? "on" : "off"}</div>
   `;
 }
 
@@ -905,7 +945,8 @@ function resetOffboardingState() {
   state.offboardingSelectedId = null;
   state.offboarding.selectedUser = null;
   state.offboarding.relatedAccounts = [];
-  state.offboarding.snipeitAssets = [];
+  state.offboarding.inventoryAssets = [];
+  state.offboarding.inventoryAccessories = [];
   state.offboarding.deleteUser = true;
   state.offboarding.sendLicenseCancelEmail = true;
   state.offboarding.userEditedLicenseSubject = false;
@@ -988,8 +1029,15 @@ async function selectOffboardingTask(id) {
   state.offboarding.relatedAccounts = Array.isArray(payload.accountsToDelete)
     ? payload.accountsToDelete.map((row) => ({ ...row, selected: true }))
     : [];
-  state.offboarding.snipeitAssets = Array.isArray(payload.assetsToCheckin)
-    ? payload.assetsToCheckin.map((row) => ({ ...row, selected: true }))
+  // Only rows of the inventory system in use now (the other one's are stale after a switch)
+  const currentProvider = state.inventoryConfig.provider;
+  state.offboarding.inventoryAssets = Array.isArray(payload.assetsToCheckin)
+    ? payload.assetsToCheckin
+        .filter((row) => (row.provider || "snipeit") === currentProvider)
+        .map((row) => ({ ...row, selected: true }))
+    : [];
+  state.offboarding.inventoryAccessories = currentProvider === "ams" && Array.isArray(payload.accessoriesToReturn)
+    ? payload.accessoriesToReturn
     : [];
 
   renderOffboardingSelectedUser();
@@ -1000,7 +1048,8 @@ async function selectOffboardingTask(id) {
   const shouldAutoLoadRelatedData =
     Boolean(state.offboarding.selectedUser) &&
     state.offboarding.relatedAccounts.length === 0 &&
-    state.offboarding.snipeitAssets.length === 0;
+    state.offboarding.inventoryAssets.length === 0 &&
+    state.offboarding.inventoryAccessories.length === 0;
 
   if (shouldAutoLoadRelatedData) {
     try {
@@ -1106,14 +1155,16 @@ async function loadOffboardingAccountAndAssets() {
   }));
   renderOffboardingAccounts();
 
-  if (state.snipeitConfig.enabled) {
-    const assetsData = await api(`/offboarding/snipeit-assets?email=${encodeURIComponent(email)}`);
-    state.offboarding.snipeitAssets = (Array.isArray(assetsData?.assets) ? assetsData.assets : []).map((row) => ({
+  if (state.inventoryConfig.enabled) {
+    const assetsData = await api(`/offboarding/inventory-assets?email=${encodeURIComponent(email)}`);
+    state.offboarding.inventoryAssets = (Array.isArray(assetsData?.assets) ? assetsData.assets : []).map((row) => ({
       ...row,
       selected: true
     }));
+    state.offboarding.inventoryAccessories = Array.isArray(assetsData?.accessories) ? assetsData.accessories : [];
   } else {
-    state.offboarding.snipeitAssets = [];
+    state.offboarding.inventoryAssets = [];
+    state.offboarding.inventoryAccessories = [];
   }
   renderOffboardingAssets();
   fillOffboardingLicenseCancelMailFromState();
@@ -1140,10 +1191,10 @@ function buildOffboardingPayload(validateForExecute = false) {
   const tenant = String(state.offboarding.selectedTenant || "").trim();
   const deleteUser = Boolean(el("offboardingDeleteUser")?.checked);
   const accountsToDelete = state.offboarding.relatedAccounts.filter((row) => row.selected);
-  const assetsToCheckin = state.offboarding.snipeitAssets.filter((row) => row.selected).map((row) => ({
-    id: row.id,
-    asset_tag: row.asset_tag
-  }));
+  const assetsToCheckin = state.inventoryConfig.enabled
+    ? getOffboardingAssetsToCheckin().map(({ selected, ...row }) => row)
+    : [];
+  const accessoriesToReturn = state.inventoryConfig.provider === "ams" ? state.offboarding.inventoryAccessories : [];
 
   if (!user) {
     throw new Error("Choose user first");
@@ -1179,7 +1230,8 @@ function buildOffboardingPayload(validateForExecute = false) {
       body: licenseBody || buildDefaultOffboardingLicenseBody()
     },
     accountsToDelete,
-    assetsToCheckin
+    assetsToCheckin,
+    accessoriesToReturn
   };
 }
 
@@ -2383,7 +2435,7 @@ function selectTask(id) {
   fillRecipients("assetsCc", task.assetsMail?.cc);
   setInputValue("assetsSubject", task.assetsMail?.subject || buildDefaultAssetsSubject());
   setInputValue("assetsBody", task.assetsMail?.body || buildDefaultAssetsBody());
-  renderSelectedSnipeitAssets(task);
+  renderSelectedInventoryAssets(task);
   renderOnboardingGroups(task);
   loadOnboardingDefaultGroupNames(task).catch(() => {});
   loadLicenseAvailability({
@@ -3039,46 +3091,101 @@ async function createZammadOffboardingTicket() {
   }
 }
 
-async function loadSnipeitConfig() {
+async function loadInventoryConfig() {
   try {
-    const data = await api("/snipeit/config");
-    state.snipeitConfig = {
+    const data = await api("/inventory/config");
+    state.inventoryConfig = {
+      ...defaultInventoryConfig(),
       enabled: Boolean(data?.enabled),
+      provider: String(data?.provider || "").trim(),
+      label: String(data?.label || "Inventory").trim(),
       url: String(data?.url || "").trim(),
-      laptopPrefix: String(data?.laptopPrefix || "PC-").trim() || "PC-",
-      monitorPrefix: String(data?.monitorPrefix || "MN-").trim() || "MN-",
+      laptopPrefix: String(data?.laptopPrefix || "").trim(),
+      monitorPrefix: String(data?.monitorPrefix || "").trim(),
+      checkinStatus: String(data?.checkinStatus || "").trim(),
       checkIntervalMs: Number(data?.checkIntervalMs || 15 * 60 * 1000)
     };
   } catch (error) {
-    state.snipeitConfig = {
-      enabled: false,
-      url: "",
-      laptopPrefix: "PC-",
-      monitorPrefix: "MN-",
-      checkIntervalMs: 15 * 60 * 1000
-    };
-    console.warn("Failed to load Snipe-IT config", error);
+    state.inventoryConfig = defaultInventoryConfig();
+    console.warn("Failed to load inventory config", error);
   }
-  applySnipeitUiVisibility();
+  applyInventoryUiVisibility();
   loadTaskBackgroundJobs().catch(() => {});
 }
 
-function applySnipeitUiVisibility() {
-  const enabled = Boolean(state.snipeitConfig?.enabled);
-  const assetsBlock = el("snipeitAssetsControls");
+const INVENTORY_PROVIDER_LABELS = { snipeit: "Snipe-IT", ams: "AMS" };
+
+function defaultInventoryConfig() {
+  return {
+    enabled: false,
+    provider: "",
+    label: "Inventory",
+    url: "",
+    laptopPrefix: "",
+    monitorPrefix: "",
+    checkinStatus: "",
+    checkIntervalMs: 15 * 60 * 1000
+  };
+}
+
+// Same physical asset? Snipe-IT assets by id, AMS assets by tag
+function inventoryAssetKey(asset) {
+  if (!asset) return "";
+  if (asset.provider === "ams") return `ams:${String(asset.asset_tag || asset.name || "").trim().toLowerCase()}`;
+  return `snipeit:${Number(asset.id)}`;
+}
+
+function inventoryAssetTitle(asset) {
+  return String(asset?.asset_tag || asset?.name || "").trim() || "(no tag)";
+}
+
+function inventoryAssetMeta(asset, { withType = false } = {}) {
+  const name = String(asset?.name || "").trim();
+  const showName = name && name !== String(asset?.asset_tag || "").trim();
+  return [
+    showName && asset?.asset_tag ? name : "",
+    asset?.model,
+    asset?.category,
+    asset?.serial ? `S/N ${asset.serial}` : "",
+    asset?.companyName,
+    asset?.notes,
+    withType ? asset?.type : ""
+  ].filter(Boolean).join(" · ");
+}
+
+function applyInventoryUiVisibility() {
+  const enabled = Boolean(state.inventoryConfig?.enabled);
+  const label = state.inventoryConfig?.label || "Inventory";
+  const assetsBlock = el("inventoryAssetsControls");
   if (assetsBlock) assetsBlock.classList.toggle("hidden", !enabled);
-  const goBtn = el("goToSnipeitBtn");
-  if (goBtn) goBtn.classList.toggle("hidden", !enabled || !state.snipeitConfig?.url);
-  const selectedWrap = el("selectedSnipeitAssetsWrap");
+  const goBtn = el("goToInventoryBtn");
+  if (goBtn) goBtn.classList.toggle("hidden", !enabled || !state.inventoryConfig?.url);
+  for (const node of document.querySelectorAll("[data-inventory-label]")) {
+    node.textContent = label;
+  }
+  const hint = el("inventoryAssetsHint");
+  if (hint) hint.textContent = `Free devices are assigned once the user appears in ${label}`;
+  const laptopBtnText = el("inventoryLaptopBtnText");
+  if (laptopBtnText) laptopBtnText.textContent = state.inventoryConfig?.provider === "ams" ? "PC / Laptop" : "Laptop";
+  const selectedWrap = el("selectedInventoryAssetsWrap");
   if (selectedWrap) selectedWrap.classList.toggle("hidden", !enabled);
-  const settingsBlock = el("snipeitSettingsBody");
-  if (settingsBlock) settingsBlock.classList.toggle("hidden", !enabled);
-  const settingsDisabled = el("snipeitSettingsDisabled");
-  if (settingsDisabled) settingsDisabled.classList.toggle("hidden", enabled);
-  const pendingSection = el("snipeitPendingSection");
+  const pendingSection = el("inventoryPendingSection");
   if (pendingSection) pendingSection.classList.toggle("hidden", !enabled);
-  const offboardingSnipeitSection = el("offboardingSnipeitSection");
-  if (offboardingSnipeitSection) offboardingSnipeitSection.classList.toggle("hidden", !enabled);
+  const offboardingInventorySection = el("offboardingInventorySection");
+  if (offboardingInventorySection) offboardingInventorySection.classList.toggle("hidden", !enabled);
+  const offboardingHint = el("offboardingInventoryHint");
+  if (offboardingHint) {
+    offboardingHint.textContent = state.inventoryConfig?.provider === "ams"
+      ? `AMS takes back everything listed: assets go to "${state.inventoryConfig.checkinStatus || "In storage"}", accessories are returned (the AMS user is never deleted)`
+      : "Assets to check in (the Snipe-IT user is never deleted)";
+  }
+}
+
+// Settings form: shows the block of the system picked in the (unsaved) form
+function applyInventorySettingsVisibility(provider) {
+  el("snipeitSettingsBody")?.classList.toggle("hidden", provider !== "snipeit");
+  el("amsSettingsBody")?.classList.toggle("hidden", provider !== "ams");
+  el("inventorySettingsDisabled")?.classList.toggle("hidden", Boolean(provider));
 }
 
 function applyZammadUiVisibility() {
@@ -3097,124 +3204,123 @@ function applyZammadUiVisibility() {
   }
 }
 
-function renderSelectedSnipeitAssets(task = getCurrentTask()) {
-  const container = el("selectedSnipeitAssets");
+function renderSelectedInventoryAssets(task = getCurrentTask()) {
+  const container = el("selectedInventoryAssets");
   if (!container) return;
   container.innerHTML = "";
 
-  const selected = getSelectedSnipeitAssets(task);
+  const selected = getSelectedInventoryAssets(task);
   if (selected.length === 0) {
-    container.innerHTML = `<div class="managerEmpty">No Snipe-IT assets selected for this task.</div>`;
+    container.innerHTML = `<div class="managerEmpty">No ${escapeHtml(state.inventoryConfig?.label || "inventory")} assets selected for this task.</div>`;
     return;
   }
 
   for (const asset of selected) {
     const row = document.createElement("div");
-    row.className = "snipeitSelectedItem";
+    row.className = "inventorySelectedItem";
     row.innerHTML = `
-      <div class="assetTag">${String(asset.asset_tag || "").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</div>
-      <div class="assetMeta">${[asset.model, asset.companyName, asset.notes, asset.type].filter(Boolean).join(" · ").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</div>
+      <div class="assetTag">${escapeHtml(inventoryAssetTitle(asset))}</div>
+      <div class="assetMeta">${escapeHtml(inventoryAssetMeta(asset, { withType: true }))}</div>
     `;
     container.appendChild(row);
   }
 }
 
-function closeSnipeitAssetModal() {
-  el("snipeitAssetModal").classList.add("hidden");
-  el("snipeitAssetModal").setAttribute("aria-hidden", "true");
+function closeInventoryAssetModal() {
+  el("inventoryAssetModal").classList.add("hidden");
+  el("inventoryAssetModal").setAttribute("aria-hidden", "true");
 }
 
-function renderSnipeitAssetModalList() {
-  const list = el("snipeitAssetList");
+function renderInventoryAssetModalList() {
+  const list = el("inventoryAssetList");
   if (!list) return;
-  if (state.snipeitAssetLoading) {
-    renderListLoadingState("snipeitAssetList", "Loading assets...");
+  if (state.inventoryAssetLoading) {
+    renderListLoadingState("inventoryAssetList", "Loading assets...");
     return;
   }
   list.innerHTML = "";
 
-  if (!Array.isArray(state.availableSnipeitAssets) || state.availableSnipeitAssets.length === 0) {
-    list.innerHTML = `<div class="managerEmpty">No free assets found for this prefix.</div>`;
+  if (!Array.isArray(state.availableInventoryAssets) || state.availableInventoryAssets.length === 0) {
+    const by = state.inventoryConfig?.provider === "ams" ? "of this type" : "for this prefix";
+    list.innerHTML = `<div class="managerEmpty">No free assets found ${by}.</div>`;
     return;
   }
 
-  const selectedIds = new Set((state.selectedSnipeitAssetsDraft || []).map((asset) => Number(asset.id)));
-  for (const asset of state.availableSnipeitAssets) {
+  const selectedKeys = new Set((state.selectedInventoryAssetsDraft || []).map(inventoryAssetKey));
+  for (const asset of state.availableInventoryAssets) {
+    const key = inventoryAssetKey(asset);
     const item = document.createElement("label");
-    item.className = "snipeitAssetItem";
+    item.className = "inventoryAssetItem";
     item.innerHTML = `
-      <input type="checkbox" value="${asset.id}" ${selectedIds.has(Number(asset.id)) ? "checked" : ""} />
+      <input type="checkbox" value="${escapeHtml(key)}" ${selectedKeys.has(key) ? "checked" : ""} />
       <div>
-        <div class="assetTag">${String(asset.asset_tag || "").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</div>
-        <div class="assetMeta">${[asset.model, asset.companyName, asset.notes].filter(Boolean).join(" · ").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</div>
+        <div class="assetTag">${escapeHtml(inventoryAssetTitle(asset))}</div>
+        <div class="assetMeta">${escapeHtml(inventoryAssetMeta(asset))}</div>
       </div>
     `;
     list.appendChild(item);
   }
 }
 
-async function loadSnipeitAssetsByType(type) {
-  const prefix = type === "laptop" ? state.snipeitConfig.laptopPrefix : state.snipeitConfig.monitorPrefix;
-  const status = el("snipeitAssetModalStatus");
+async function loadInventoryAssetsByType(type) {
+  const status = el("inventoryAssetModalStatus");
   if (status) status.textContent = "Loading assets...";
-  const requestId = ++state.snipeitAssetRequestId;
-  state.snipeitAssetLoading = true;
-  state.availableSnipeitAssets = [];
-  renderSnipeitAssetModalList();
+  const requestId = ++state.inventoryAssetRequestId;
+  state.inventoryAssetLoading = true;
+  state.availableInventoryAssets = [];
+  renderInventoryAssetModalList();
   try {
-    const response = await api(`/snipeit/assets?prefix=${encodeURIComponent(prefix)}`);
-    if (requestId !== state.snipeitAssetRequestId) return;
-    state.availableSnipeitAssets = Array.isArray(response?.assets)
-      ? response.assets.map((asset) => ({
-          id: Number(asset.id),
-          asset_tag: String(asset.asset_tag || "").trim(),
-          model: String(asset.model || "").trim(),
-          notes: String(asset.notes || "").trim(),
-          companyName: String(asset.companyName || "").trim(),
-          type
-        }))
+    // Snipe-IT picks by the prefix of the type, AMS by the type itself (laptop = every PC)
+    const response = await api(`/inventory/assets?type=${encodeURIComponent(type)}`);
+    if (requestId !== state.inventoryAssetRequestId) return;
+    state.availableInventoryAssets = Array.isArray(response?.assets)
+      ? response.assets.map((asset) => ({ ...asset, type }))
       : [];
+  } catch (error) {
+    if (requestId === state.inventoryAssetRequestId && status) status.textContent = `Failed to load assets: ${error.message}`;
+    throw error;
   } finally {
-    if (requestId === state.snipeitAssetRequestId) {
-      state.snipeitAssetLoading = false;
+    if (requestId === state.inventoryAssetRequestId) {
+      state.inventoryAssetLoading = false;
     }
   }
-  if (requestId !== state.snipeitAssetRequestId) return;
-  renderSnipeitAssetModalList();
-  if (status) status.textContent = `${state.availableSnipeitAssets.length} assets available`;
+  if (requestId !== state.inventoryAssetRequestId) return;
+  renderInventoryAssetModalList();
+  if (status) status.textContent = `${state.availableInventoryAssets.length} assets available`;
 }
 
-async function openSnipeitAssetModal(type) {
-  if (!state.snipeitConfig.enabled) {
-    el("status").textContent = "Snipe-IT is disabled";
+async function openInventoryAssetModal(type) {
+  if (!state.inventoryConfig.enabled) {
+    el("status").textContent = "Inventory integration is disabled";
     return;
   }
-  state.selectedSnipeitModalType = type;
+  state.selectedInventoryModalType = type;
   const task = getCurrentTask();
-  const selected = getSelectedSnipeitAssets(task);
-  state.selectedSnipeitAssetsDraft = selected.filter((asset) => String(asset.type || "") === type);
-  el("snipeitAssetModalTitle").textContent = type === "laptop" ? "Choose Laptop" : "Choose Monitor";
-  el("snipeitAssetModal").classList.remove("hidden");
-  el("snipeitAssetModal").setAttribute("aria-hidden", "false");
-  el("snipeitAssetSearch").value = "";
-  await loadSnipeitAssetsByType(type);
+  const selected = getSelectedInventoryAssets(task);
+  state.selectedInventoryAssetsDraft = selected.filter((asset) => String(asset.type || "") === type);
+  const laptopTitle = state.inventoryConfig.provider === "ams" ? "Choose PC / Laptop" : "Choose Laptop";
+  el("inventoryAssetModalTitle").textContent = type === "laptop" ? laptopTitle : "Choose Monitor";
+  el("inventoryAssetModal").classList.remove("hidden");
+  el("inventoryAssetModal").setAttribute("aria-hidden", "false");
+  el("inventoryAssetSearch").value = "";
+  await loadInventoryAssetsByType(type);
 }
 
-function applySelectedSnipeitAssetsFromModal() {
+function applySelectedInventoryAssetsFromModal() {
   const task = getCurrentTask();
   if (!task) return;
-  const current = getSelectedSnipeitAssets(task).filter((asset) => String(asset.type || "") !== state.selectedSnipeitModalType);
-  const checkboxes = [...document.querySelectorAll("#snipeitAssetList input[type='checkbox']:checked")];
-  const selectedSet = new Set(checkboxes.map((box) => Number(box.value)));
-  const selectedAssets = state.availableSnipeitAssets.filter((asset) => selectedSet.has(Number(asset.id)));
-  task.snipeitAssets = [...current, ...selectedAssets];
-  renderSelectedSnipeitAssets(task);
-  closeSnipeitAssetModal();
+  const current = getSelectedInventoryAssets(task).filter((asset) => String(asset.type || "") !== state.selectedInventoryModalType);
+  const checkboxes = [...document.querySelectorAll("#inventoryAssetList input[type='checkbox']:checked")];
+  const selectedSet = new Set(checkboxes.map((box) => box.value));
+  const selectedAssets = state.availableInventoryAssets.filter((asset) => selectedSet.has(inventoryAssetKey(asset)));
+  task.inventoryAssets = [...current, ...selectedAssets];
+  renderSelectedInventoryAssets(task);
+  closeInventoryAssetModal();
 }
 
-function filterSnipeitModalList() {
-  const query = String(el("snipeitAssetSearch")?.value || "").trim().toLowerCase();
-  for (const node of document.querySelectorAll("#snipeitAssetList .snipeitAssetItem")) {
+function filterInventoryModalList() {
+  const query = String(el("inventoryAssetSearch")?.value || "").trim().toLowerCase();
+  for (const node of document.querySelectorAll("#inventoryAssetList .inventoryAssetItem")) {
     const text = node.textContent.toLowerCase();
     node.classList.toggle("hidden", query && !text.includes(query));
   }
@@ -3250,11 +3356,11 @@ function jobStatusBadge(status, label) {
   return `<span class="jobBadge ${jobStatusTone(status)}">${escapeHtml(label || status || "pending")}</span>`;
 }
 
-async function loadSnipeitAssignTasks() {
-  return loadSnipeitAssignTasksList();
+async function loadInventoryAssignTasks() {
+  return loadInventoryAssignTasksList();
 }
 
-function renderSnipeitAssignTasksList(listId, tasks, emptyText) {
+function renderInventoryAssignTasksList(listId, tasks, emptyText) {
   const list = el(listId);
   if (!list) return;
   list.innerHTML = "";
@@ -3267,18 +3373,25 @@ function renderSnipeitAssignTasksList(listId, tasks, emptyText) {
     const row = document.createElement("div");
     const nextAt = Date.parse(task.nextAttemptAt || 0);
     const eta = Number.isNaN(nextAt) ? "-" : formatRelativeTime(nextAt - Date.now());
-    const safeEmail = String(task.email || "").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-    const safeAssets = (task.assets || []).map((x) => x.asset_tag).join(", ").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+    const safeEmail = escapeHtml(task.email || "");
+    const providerLabel = INVENTORY_PROVIDER_LABELS[task.provider] || "Inventory";
+    // Each asset with its own result: a retry only tries the ones still pending
+    const assetMarks = { assigned: " ✓", failed: " ✗" };
+    const safeAssets = escapeHtml(
+      (task.assets || []).map((x) => `${inventoryAssetTitle(x)}${assetMarks[x.assignStatus] || ""}`).join(", ")
+    );
     const safeStatus = String(task.status || "pending").toLowerCase();
-    // Only a task that is still trying can be forced (completed / expired are final)
+    // Only a task that is still trying can be forced (completed / failed / expired / skipped are final)
     const canForce = safeStatus === "pending";
     const tone = jobStatusTone(safeStatus);
-    row.className = `snipeitPendingItem jobRow ${tone}`;
+    row.className = `inventoryPendingItem jobRow ${tone}`;
     const attempts = Number(task.attempts || 0);
     const badgeLabel = {
       pending: attempts ? `Waiting for user · attempt ${attempts}` : "Waiting for user",
       completed: "Assigned",
-      expired: "Timed out"
+      failed: "Partly failed",
+      expired: "Timed out",
+      skipped: "Skipped"
     }[safeStatus] || safeStatus;
     const timing = canForce
       ? `Next check: ${task.nextAttemptAt || "-"} (${eta})`
@@ -3286,7 +3399,7 @@ function renderSnipeitAssignTasksList(listId, tasks, emptyText) {
     row.innerHTML = `
       <div class="pendingMain">
         <div class="jobHead"><div class="assetTag">${safeEmail}</div>${jobStatusBadge(safeStatus, badgeLabel)}</div>
-        <div class="assetMeta">${safeAssets}</div>
+        <div class="assetMeta">${escapeHtml(providerLabel)}: ${safeAssets}</div>
         <div class="assetMeta">Created: ${task.createdAt || "-"} | ${timing}</div>
         ${task.error ? `<div class="assetMeta${tone === "bad" ? " jobError" : ""}">Last result: ${escapeHtml(task.error)}</div>` : ""}
       </div>
@@ -3299,36 +3412,36 @@ function renderSnipeitAssignTasksList(listId, tasks, emptyText) {
   }
 }
 
-async function loadSnipeitAssignTasksList({ includeAll = false, listId = "snipeitPendingTasks" } = {}) {
-  if (!state.snipeitConfig.enabled) return;
-  const url = includeAll ? "/snipeit/assign-tasks?status=all" : "/snipeit/assign-tasks";
+async function loadInventoryAssignTasksList({ includeAll = false, listId = "inventoryPendingTasks" } = {}) {
+  if (!state.inventoryConfig.enabled) return;
+  const url = includeAll ? "/inventory/assign-tasks?status=all" : "/inventory/assign-tasks";
   const data = await api(url);
   const tasks = Array.isArray(data?.tasks) ? data.tasks : [];
-  renderSnipeitAssignTasksList(
+  renderInventoryAssignTasksList(
     listId,
     tasks,
-    includeAll ? "No SnipeIT assign tasks found." : "No pending assign tasks."
+    includeAll ? "No inventory assign tasks found." : "No pending assign tasks."
   );
 }
 
-function openSnipeitAllTasksModal() {
-  if (!state.snipeitConfig.enabled) {
-    el("settingsStatus").textContent = "Snipe-IT is disabled";
+function openInventoryAllTasksModal() {
+  if (!state.inventoryConfig.enabled) {
+    el("settingsStatus").textContent = "Inventory integration is disabled";
     return;
   }
-  el("snipeitAllTasksModal").classList.remove("hidden");
-  el("snipeitAllTasksModal").setAttribute("aria-hidden", "false");
-  loadSnipeitAssignTasksList({ includeAll: true, listId: "snipeitAllTasksList" }).catch((error) => {
-    el("settingsStatus").textContent = `Failed to load Snipe-IT tasks: ${error.message}`;
+  el("inventoryAllTasksModal").classList.remove("hidden");
+  el("inventoryAllTasksModal").setAttribute("aria-hidden", "false");
+  loadInventoryAssignTasksList({ includeAll: true, listId: "inventoryAllTasksList" }).catch((error) => {
+    el("settingsStatus").textContent = `Failed to load inventory tasks: ${error.message}`;
   });
 }
 
-function closeSnipeitAllTasksModal() {
-  el("snipeitAllTasksModal").classList.add("hidden");
-  el("snipeitAllTasksModal").setAttribute("aria-hidden", "true");
+function closeInventoryAllTasksModal() {
+  el("inventoryAllTasksModal").classList.add("hidden");
+  el("inventoryAllTasksModal").setAttribute("aria-hidden", "true");
 }
 
-async function handleSnipeitPendingAction(event) {
+async function handleInventoryPendingAction(event) {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
   const action = button.getAttribute("data-action");
@@ -3338,18 +3451,18 @@ async function handleSnipeitPendingAction(event) {
   button.disabled = true;
   try {
     if (action === "force") {
-      await api(`/snipeit/assign-tasks/${encodeURIComponent(id)}/force`, { method: "POST" });
+      await api(`/inventory/assign-tasks/${encodeURIComponent(id)}/force`, { method: "POST" });
     }
     if (action === "delete") {
-      await api(`/snipeit/assign-tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
+      await api(`/inventory/assign-tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
     }
-    await loadSnipeitAssignTasksList({ includeAll: false, listId: "snipeitPendingTasks" });
-    const allTasksModal = el("snipeitAllTasksModal");
+    await loadInventoryAssignTasksList({ includeAll: false, listId: "inventoryPendingTasks" });
+    const allTasksModal = el("inventoryAllTasksModal");
     if (allTasksModal && !allTasksModal.classList.contains("hidden")) {
-      await loadSnipeitAssignTasksList({ includeAll: true, listId: "snipeitAllTasksList" });
+      await loadInventoryAssignTasksList({ includeAll: true, listId: "inventoryAllTasksList" });
     }
   } catch (error) {
-    el("settingsStatus").textContent = `Snipe-IT task action failed: ${error.message}`;
+    el("settingsStatus").textContent = `Inventory task action failed: ${error.message}`;
   } finally {
     button.disabled = false;
   }
@@ -3389,7 +3502,7 @@ function renderObjectIdJobsList(listId, jobs, emptyText) {
 
     const row = document.createElement("div");
     const tone = jobStatusTone(status);
-    row.className = `snipeitPendingItem jobRow ${tone}`;
+    row.className = `inventoryPendingItem jobRow ${tone}`;
     const badgeLabel = {
       pending: `Searching · attempt ${Number(job.attempts || 0)}`,
       completed: "Found",
@@ -3477,22 +3590,22 @@ async function loadTaskBackgroundJobs() {
   }
 
   const query = `status=all&taskId=${encodeURIComponent(taskId)}`;
-  const [snipeitJobs, objectIdJobs, ptoPersonJobs] = await Promise.all([
-    state.snipeitConfig.enabled
-      ? api(`/snipeit/assign-tasks?${query}`).then((data) => data?.tasks || []).catch(() => [])
+  const [inventoryJobs, objectIdJobs, ptoPersonJobs] = await Promise.all([
+    state.inventoryConfig.enabled
+      ? api(`/inventory/assign-tasks?${query}`).then((data) => data?.tasks || []).catch(() => [])
       : [],
     state.pto.enabled ? api(`/object-id/jobs?${query}`).then((data) => data?.jobs || []).catch(() => []) : [],
     state.procurementEnabled ? api(`/pto-person/jobs?${query}`).then((data) => data?.jobs || []).catch(() => []) : []
   ]);
   if (requestId !== taskBackgroundJobsRequestId || state.selectedId !== taskId) return;
 
-  el("taskSnipeitJobsBlock").classList.toggle("hidden", snipeitJobs.length === 0);
+  el("taskInventoryJobsBlock").classList.toggle("hidden", inventoryJobs.length === 0);
   el("taskObjectIdJobsBlock").classList.toggle("hidden", objectIdJobs.length === 0);
   el("taskPtoPersonJobsBlock").classList.toggle("hidden", ptoPersonJobs.length === 0);
-  if (snipeitJobs.length) renderSnipeitAssignTasksList("taskSnipeitJobsList", snipeitJobs, "");
+  if (inventoryJobs.length) renderInventoryAssignTasksList("taskInventoryJobsList", inventoryJobs, "");
   if (objectIdJobs.length) renderObjectIdJobsList("taskObjectIdJobsList", objectIdJobs, "");
   if (ptoPersonJobs.length) renderPtoPersonJobsList("taskPtoPersonJobsList", ptoPersonJobs);
-  section.classList.toggle("hidden", snipeitJobs.length === 0 && objectIdJobs.length === 0 && ptoPersonJobs.length === 0);
+  section.classList.toggle("hidden", inventoryJobs.length === 0 && objectIdJobs.length === 0 && ptoPersonJobs.length === 0);
 
   // Manual "Create missing orders" waits while the PTO user job will start the orders itself
   const job = ptoPersonJobs[0];
@@ -3548,7 +3661,7 @@ function renderPtoPersonJobsList(listId, jobs) {
 
     const row = document.createElement("div");
     const tone = jobStatusTone(job.status);
-    row.className = `snipeitPendingItem jobRow ${tone}`;
+    row.className = `inventoryPendingItem jobRow ${tone}`;
     const errorClass = tone === "bad" ? " jobError" : "";
     // A finished job (e.g. sync timeout) starts its orders right away; "waiting" only lasts until
     // that call returns, or until the next worker pass (≤5 min) after a server restart.
@@ -4108,7 +4221,7 @@ function fillSettingsForm(values = {}) {
   el("settingAssetsEnabled").checked = Boolean(mail.assetsRequest?.enabled);
   el("settingAssetsTo").value = joinList(mail.assetsRequest?.to);
   el("settingAssetsCc").value = joinList(mail.assetsRequest?.cc);
-  el("settingSnipeitEnabled").checked = Boolean(integrations.snipeit?.enabled);
+  el("settingInventoryProvider").value = String(integrations.inventory?.provider || "");
   el("settingSnipeitLaptopPrefix").value = String(integrations.snipeit?.laptopPrefix || "PC-");
   el("settingSnipeitMonitorPrefix").value = String(integrations.snipeit?.monitorPrefix || "MN-");
   el("settingZammadEnabled").checked = Boolean(integrations.zammad?.enabled);
@@ -4124,8 +4237,7 @@ function fillSettingsForm(values = {}) {
   el("settingOnboardingDefaultReminderDays").value = joinList(reminders.onboardingDefaultDays);
   renderCompanyMatcher(values.companies || [], values.tenants || []);
   fillEnvironmentStatus(state.settingsEnv);
-  state.snipeitConfig.enabled = el("settingSnipeitEnabled").checked;
-  applySnipeitUiVisibility();
+  applyInventorySettingsVisibility(el("settingInventoryProvider").value);
 }
 
 function readSettingsForm() {
@@ -4152,8 +4264,8 @@ function readSettingsForm() {
         onboardingDefaultDays: splitList(el("settingOnboardingDefaultReminderDays").value)
       },
       integrations: {
+        inventory: { provider: el("settingInventoryProvider").value },
         snipeit: {
-          enabled: el("settingSnipeitEnabled").checked,
           laptopPrefix: el("settingSnipeitLaptopPrefix").value.trim(),
           monitorPrefix: el("settingSnipeitMonitorPrefix").value.trim()
         },
@@ -4218,10 +4330,10 @@ function validateSettingsPayload(payload) {
   if (badDay !== undefined) {
     throw new Error(`Default days before must be positive whole numbers (got "${badDay}")`);
   }
-  if (!integrations.snipeit.laptopPrefix) {
+  if (integrations.inventory.provider === "snipeit" && !integrations.snipeit.laptopPrefix) {
     throw new Error("Laptop Prefix is required");
   }
-  if (!integrations.snipeit.monitorPrefix) {
+  if (integrations.inventory.provider === "snipeit" && !integrations.snipeit.monitorPrefix) {
     throw new Error("Monitor Prefix is required");
   }
   if (integrations.zammad.defaultCustomer && !isValidEmail(integrations.zammad.defaultCustomer)) {
@@ -4250,7 +4362,7 @@ async function loadSettings() {
   applySettingsResponse(data);
   fillSettingsForm(state.settings);
   applyZammadUiVisibility();
-  await loadSnipeitAssignTasks().catch(() => {});
+  await loadInventoryAssignTasks().catch(() => {});
   await loadObjectIdJobsList().catch(() => {});
   return state.settings;
 }
@@ -4301,16 +4413,15 @@ async function saveSettings() {
   applyZammadUiVisibility();
   applyEquipmentUiVisibility();
   loadPtoMeta().catch(() => {});
-  await loadSnipeitConfig();
-  if (!state.snipeitConfig.enabled) {
-    const task = getCurrentTask();
-    if (task) {
-      task.snipeitAssets = [];
-      renderSelectedSnipeitAssets(task);
-    }
+  await loadInventoryConfig();
+  // Assets picked in a system that is no longer used cannot be assigned any more
+  const task = getCurrentTask();
+  if (task && getSelectedInventoryAssets(task).some((asset) => asset.provider !== state.inventoryConfig.provider)) {
+    task.inventoryAssets = getSelectedInventoryAssets(task).filter((asset) => asset.provider === state.inventoryConfig.provider);
+    renderSelectedInventoryAssets(task);
   }
   await loadMeta();
-  await loadSnipeitAssignTasks().catch(() => {});
+  await loadInventoryAssignTasks().catch(() => {});
   if (state.selectedId) {
     selectTask(state.selectedId);
   }
@@ -4318,8 +4429,11 @@ async function saveSettings() {
 }
 
 function buildPatchPayload() {
-  const selectedSnipeitAssets = state.snipeitConfig.enabled
-    ? getSelectedSnipeitAssets().filter((asset, index, arr) => arr.findIndex((x) => Number(x.id) === Number(asset.id)) === index)
+  // Only assets of the inventory system in use, each once
+  const selectedInventoryAssets = state.inventoryConfig.enabled
+    ? getSelectedInventoryAssets()
+        .filter((asset) => asset.provider === state.inventoryConfig.provider)
+        .filter((asset, index, arr) => arr.findIndex((x) => inventoryAssetKey(x) === inventoryAssetKey(asset)) === index)
     : [];
   const payload = {
     fullName: el("fullName").value.trim(),
@@ -4364,7 +4478,7 @@ function buildPatchPayload() {
       subject: el("assetsSubject").value,
       body: el("assetsBody").value
     },
-    snipeitAssets: selectedSnipeitAssets,
+    inventoryAssets: selectedInventoryAssets,
     entraGroups: getTaskGroups().map((group) => ({
       id: group.id,
       displayName: String(group.displayName || "").replace(/^Unnamed group$/, ""),
@@ -4708,7 +4822,7 @@ function setupActions() {
       if (!(target instanceof HTMLInputElement)) return;
       if (!target.classList.contains("offboardingAssetCheck")) return;
       const id = target.getAttribute("data-id");
-      for (const asset of state.offboarding.snipeitAssets) {
+      for (const asset of state.offboarding.inventoryAssets) {
         if (String(asset.id) === String(id)) asset.selected = target.checked;
       }
       updateOffboardingPreview();
@@ -4740,8 +4854,15 @@ function setupActions() {
         }
 
         const entraSummary = (result?.steps?.entra || []).map((x) => `${x.user}:${x.status}`).join(", ");
-        const snipeitSummary = (result?.steps?.snipeit || []).map((x) => `${x.id}:${x.status}`).join(", ");
-        const summary = `Entra[${entraSummary || "-"}], SnipeIT[${snipeitSummary || "-"}]`;
+        const inventorySummary = (result?.steps?.inventory || [])
+          .map((x) => {
+            if (x.provider === "ams" && x.status === "checked_in") {
+              return `checked in ${x.checkedIn}, accessories ${x.accessoriesReturned}`;
+            }
+            return `${x.asset_tag || x.id || "all"}:${x.status}`;
+          })
+          .join(", ");
+        const summary = `Entra[${entraSummary || "-"}], ${state.inventoryConfig.label}[${inventorySummary || "-"}]`;
         
         showProgressComplete(`Offboarding completed: ${summary}`);
         addProgressLog("✓ Offboarding completed successfully", "success");
@@ -4936,7 +5057,7 @@ function setupActions() {
   if (chooseLaptopBtn) {
     chooseLaptopBtn.onclick = async () => {
       try {
-        await openSnipeitAssetModal("laptop");
+        await openInventoryAssetModal("laptop");
       } catch (error) {
         el("status").textContent = `Laptop loading failed: ${error.message}`;
       }
@@ -4947,48 +5068,48 @@ function setupActions() {
   if (chooseMonitorBtn) {
     chooseMonitorBtn.onclick = async () => {
       try {
-        await openSnipeitAssetModal("monitor");
+        await openInventoryAssetModal("monitor");
       } catch (error) {
         el("status").textContent = `Monitor loading failed: ${error.message}`;
       }
     };
   }
 
-  const goToSnipeitBtn = el("goToSnipeitBtn");
-  if (goToSnipeitBtn) {
-    goToSnipeitBtn.onclick = () => {
-      const url = String(state.snipeitConfig?.url || "").trim();
+  const goToInventoryBtn = el("goToInventoryBtn");
+  if (goToInventoryBtn) {
+    goToInventoryBtn.onclick = () => {
+      const url = String(state.inventoryConfig?.url || "").trim();
       if (!url) {
-        el("status").textContent = "SNIPEIT_URL is not configured";
+        el("status").textContent = state.inventoryConfig?.provider === "ams" ? "AMS_URL is not configured" : "SNIPEIT_URL is not configured";
         return;
       }
       window.open(url, "_blank", "noopener,noreferrer");
     };
   }
 
-  const snipeitAssetModalClose = el("snipeitAssetModalClose");
-  if (snipeitAssetModalClose) {
-    snipeitAssetModalClose.onclick = () => closeSnipeitAssetModal();
+  const inventoryAssetModalClose = el("inventoryAssetModalClose");
+  if (inventoryAssetModalClose) {
+    inventoryAssetModalClose.onclick = () => closeInventoryAssetModal();
   }
 
-  const snipeitAssetModalOverlay = el("snipeitAssetModalOverlay");
-  if (snipeitAssetModalOverlay) {
-    snipeitAssetModalOverlay.onclick = () => closeSnipeitAssetModal();
+  const inventoryAssetModalOverlay = el("inventoryAssetModalOverlay");
+  if (inventoryAssetModalOverlay) {
+    inventoryAssetModalOverlay.onclick = () => closeInventoryAssetModal();
   }
 
-  const snipeitAssetApplyBtn = el("snipeitAssetApplyBtn");
-  if (snipeitAssetApplyBtn) {
-    snipeitAssetApplyBtn.onclick = () => applySelectedSnipeitAssetsFromModal();
+  const inventoryAssetApplyBtn = el("inventoryAssetApplyBtn");
+  if (inventoryAssetApplyBtn) {
+    inventoryAssetApplyBtn.onclick = () => applySelectedInventoryAssetsFromModal();
   }
 
-  const snipeitAssetCancelBtn = el("snipeitAssetCancelBtn");
-  if (snipeitAssetCancelBtn) {
-    snipeitAssetCancelBtn.onclick = () => closeSnipeitAssetModal();
+  const inventoryAssetCancelBtn = el("inventoryAssetCancelBtn");
+  if (inventoryAssetCancelBtn) {
+    inventoryAssetCancelBtn.onclick = () => closeInventoryAssetModal();
   }
 
-  const snipeitAssetSearch = el("snipeitAssetSearch");
-  if (snipeitAssetSearch) {
-    snipeitAssetSearch.addEventListener("input", filterSnipeitModalList);
+  const inventoryAssetSearch = el("inventoryAssetSearch");
+  if (inventoryAssetSearch) {
+    inventoryAssetSearch.addEventListener("input", filterInventoryModalList);
   }
 
   const settingsBtn = el("settingsBtn");
@@ -5011,59 +5132,58 @@ function setupActions() {
     settingsCancelBtn.onclick = () => closeSettingsModal();
   }
 
-  const settingSnipeitEnabled = el("settingSnipeitEnabled");
-  if (settingSnipeitEnabled) {
-    settingSnipeitEnabled.addEventListener("change", () => {
-      state.snipeitConfig.enabled = Boolean(settingSnipeitEnabled.checked);
-      applySnipeitUiVisibility();
+  const settingInventoryProvider = el("settingInventoryProvider");
+  if (settingInventoryProvider) {
+    settingInventoryProvider.addEventListener("change", () => {
+      applyInventorySettingsVisibility(settingInventoryProvider.value);
     });
   }
 
-  const snipeitPendingTasks = el("snipeitPendingTasks");
-  if (snipeitPendingTasks) {
-    snipeitPendingTasks.addEventListener("click", (event) => {
-      handleSnipeitPendingAction(event);
+  const inventoryPendingTasks = el("inventoryPendingTasks");
+  if (inventoryPendingTasks) {
+    inventoryPendingTasks.addEventListener("click", (event) => {
+      handleInventoryPendingAction(event);
     });
   }
 
-  const snipeitAllTasksList = el("snipeitAllTasksList");
-  if (snipeitAllTasksList) {
-    snipeitAllTasksList.addEventListener("click", (event) => {
-      handleSnipeitPendingAction(event);
+  const inventoryAllTasksList = el("inventoryAllTasksList");
+  if (inventoryAllTasksList) {
+    inventoryAllTasksList.addEventListener("click", (event) => {
+      handleInventoryPendingAction(event);
     });
   }
 
-  const refreshSnipeitTasksBtn = el("refreshSnipeitTasksBtn");
-  if (refreshSnipeitTasksBtn) {
-    refreshSnipeitTasksBtn.onclick = async () => {
+  const refreshInventoryTasksBtn = el("refreshInventoryTasksBtn");
+  if (refreshInventoryTasksBtn) {
+    refreshInventoryTasksBtn.onclick = async () => {
       try {
-        await loadSnipeitAssignTasks();
+        await loadInventoryAssignTasks();
       } catch (error) {
-        el("settingsStatus").textContent = `Failed to load Snipe-IT tasks: ${error.message}`;
+        el("settingsStatus").textContent = `Failed to load inventory tasks: ${error.message}`;
       }
     };
   }
 
-  const viewAllSnipeitTasksBtn = el("viewAllSnipeitTasksBtn");
-  if (viewAllSnipeitTasksBtn) {
-    viewAllSnipeitTasksBtn.onclick = () => openSnipeitAllTasksModal();
+  const viewAllInventoryTasksBtn = el("viewAllInventoryTasksBtn");
+  if (viewAllInventoryTasksBtn) {
+    viewAllInventoryTasksBtn.onclick = () => openInventoryAllTasksModal();
   }
 
-  const snipeitAllTasksModalClose = el("snipeitAllTasksModalClose");
-  if (snipeitAllTasksModalClose) {
-    snipeitAllTasksModalClose.onclick = () => closeSnipeitAllTasksModal();
+  const inventoryAllTasksModalClose = el("inventoryAllTasksModalClose");
+  if (inventoryAllTasksModalClose) {
+    inventoryAllTasksModalClose.onclick = () => closeInventoryAllTasksModal();
   }
 
-  const snipeitAllTasksModalOverlay = el("snipeitAllTasksModalOverlay");
-  if (snipeitAllTasksModalOverlay) {
-    snipeitAllTasksModalOverlay.onclick = () => closeSnipeitAllTasksModal();
+  const inventoryAllTasksModalOverlay = el("inventoryAllTasksModalOverlay");
+  if (inventoryAllTasksModalOverlay) {
+    inventoryAllTasksModalOverlay.onclick = () => closeInventoryAllTasksModal();
   }
 
   el("taskPtoPersonJobsList")?.addEventListener("click", (event) => handlePtoPersonJobAction(event));
   for (const listId of ["objectIdPendingJobs", "objectIdAllJobsList", "taskObjectIdJobsList"]) {
     el(listId)?.addEventListener("click", (event) => handleObjectIdJobAction(event));
   }
-  el("taskSnipeitJobsList")?.addEventListener("click", (event) => handleSnipeitPendingAction(event));
+  el("taskInventoryJobsList")?.addEventListener("click", (event) => handleInventoryPendingAction(event));
 
   const refreshObjectIdJobsBtn = el("refreshObjectIdJobsBtn");
   if (refreshObjectIdJobsBtn) {

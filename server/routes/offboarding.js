@@ -1,7 +1,9 @@
 const express = require("express");
 const { getTenantKeysFromEnv, normalizeTenantKey } = require("../services/tenantConfig");
 const { listUsers, deleteUserById, getUserByEmail } = require("../services/graph");
-const { isEnabled: isSnipeitEnabled, getAssignedAssetsByEmail, checkinAsset } = require("../services/snipeit.service");
+const { getProvider: getInventoryProvider, getProviderLabel: getInventoryProviderLabel, getService: getInventoryService } = require("../services/inventory.service");
+const { assetLabel, normalizeInventoryAssets } = require("../services/inventoryAsset");
+const { toClientStatus } = require("../services/inventoryHttp");
 const { addTask, getTasksByType, getTaskById, updateTaskById } = require("../services/taskStore");
 const { sendLicenseCancellationMail, getLicenseRequestRecipients } = require("../services/mail");
 const { buildOffboardingTaskPayload } = require("../services/offboardingPayload");
@@ -66,7 +68,7 @@ router.get("/meta", (req, res) => {
   return res.json({
     ok: true,
     tenants: getTenantKeysFromEnv(),
-    snipeitEnabled: isSnipeitEnabled(),
+    inventoryProvider: getInventoryProvider(),
     licenseCancelDefaults: {
       to: recipients.to,
       cc: recipients.cc
@@ -218,10 +220,13 @@ router.get("/accounts", async (req, res) => {
   }
 });
 
-router.get("/snipeit-assets", async (req, res) => {
+// What the leaver holds in the inventory system. Snipe-IT: assets to pick for check-in.
+// AMS: assets (phones too) and accessories, all of which check-in-all takes back.
+router.get("/inventory-assets", async (req, res) => {
+  const provider = getInventoryProvider();
   try {
-    if (!isSnipeitEnabled()) {
-      return res.json({ ok: true, enabled: false, assets: [] });
+    if (!provider) {
+      return res.json({ ok: true, enabled: false, provider: "", assets: [], accessories: [] });
     }
 
     const email = String(req.query.email || "").trim().toLowerCase();
@@ -229,13 +234,73 @@ router.get("/snipeit-assets", async (req, res) => {
       return res.status(400).json({ ok: false, error: "email is required" });
     }
 
-    const assets = await getAssignedAssetsByEmail(email);
-    return res.json({ ok: true, enabled: true, assets });
+    if (provider === "ams") {
+      const held = await getInventoryService("ams").getHeldItems(email);
+      return res.json({
+        ok: true,
+        enabled: true,
+        provider,
+        personFound: Boolean(held.person),
+        assets: held.assets,
+        accessories: held.accessories
+      });
+    }
+
+    const assets = await getInventoryService("snipeit").getAssignedAssetsByEmail(email);
+    return res.json({ ok: true, enabled: true, provider, assets, accessories: [] });
   } catch (error) {
-    const status = Number(error.status || 500);
-    return res.status(status).json({ ok: false, error: error.message || "Failed to load Snipe-IT assets" });
+    return res
+      .status(toClientStatus(error))
+      .json({ ok: false, error: error.message || `Failed to load ${getInventoryProviderLabel(provider)} assets` });
   }
 });
+
+/** Snipe-IT: checks in each picked asset. */
+async function checkinSnipeitAssets(assets, email, results) {
+  const service = getInventoryService("snipeit");
+  for (const asset of assets) {
+    const tag = assetLabel(asset);
+    console.log(`[offboarding] Attempting to checkin asset ${tag} for user ${email}`);
+    try {
+      await service.checkinAsset(asset.id);
+      console.log(`[offboarding] Successfully checked in asset ${tag}`);
+      results.push({ provider: "snipeit", id: asset.id, asset_tag: tag, status: "checked_in" });
+    } catch (error) {
+      console.error(`[offboarding] Failed to checkin asset ${tag}: ${error.message || "checkin failed"}`);
+      results.push({ provider: "snipeit", id: asset.id, asset_tag: tag, status: "failed", error: error.message || "checkin failed" });
+    }
+  }
+}
+
+/** AMS: takes back everything the person holds, assets to "In storage". */
+async function checkinAllAms(email, performedBy, results) {
+  const service = getInventoryService("ams");
+  console.log(`[offboarding] Attempting AMS check-in of everything ${email} holds (status ${service.CHECKIN_STATUS})`);
+  try {
+    const result = await service.checkinAll(email, { performedBy });
+    if (!result.found) {
+      console.warn(`[offboarding] ${email} is not in AMS; nothing to check in`);
+      results.push({ provider: "ams", status: "not_found" });
+      return;
+    }
+    console.log(
+      `[offboarding] AMS checked in ${result.checkedIn} asset(s) and returned ${result.accessoriesReturned} accessory piece(s) for ${email}`
+    );
+    results.push({
+      provider: "ams",
+      status: "checked_in",
+      checkedIn: result.checkedIn,
+      accessoriesReturned: result.accessoriesReturned
+    });
+    for (const row of result.skipped) {
+      console.error(`[offboarding] AMS could not check in ${row.asset}: ${row.reason}`);
+      results.push({ provider: "ams", asset_tag: row.asset, status: "failed", error: row.reason });
+    }
+  } catch (error) {
+    console.error(`[offboarding] AMS check-in failed for ${email}: ${error.message || "checkin failed"}`);
+    results.push({ provider: "ams", status: "failed", error: error.message || "checkin failed" });
+  }
+}
 
 router.post("/execute", async (req, res) => {
   const payload = req.body || {};
@@ -267,7 +332,7 @@ router.post("/execute", async (req, res) => {
 
   const steps = {
     email: [],
-    snipeit: [],
+    inventory: [],
     entra: []
   };
   let task = null;
@@ -318,21 +383,14 @@ router.post("/execute", async (req, res) => {
       steps.email.push({ status: "skipped" });
     }
 
-    if (isSnipeitEnabled() && assetsToCheckin.length > 0) {
-      for (const rawAsset of assetsToCheckin) {
-        const assetId = Number(rawAsset?.id || rawAsset);
-        const assetTag = String(rawAsset?.asset_tag || rawAsset?.assetTag || assetId || "unknown");
-        if (!Number.isFinite(assetId)) continue;
-        console.log(`[offboarding] Attempting to checkin asset ${assetTag} for user ${email}`);
-        try {
-          await checkinAsset(assetId);
-          console.log(`[offboarding] Successfully checked in asset ${assetTag}`);
-          steps.snipeit.push({ id: assetId, asset_tag: assetTag, status: "checked_in" });
-        } catch (error) {
-          console.error(`[offboarding] Failed to checkin asset ${assetTag}: ${error.message || "checkin failed"}`);
-          steps.snipeit.push({ id: assetId, asset_tag: assetTag, status: "failed", error: error.message || "checkin failed" });
-        }
-      }
+    // Before the accounts are deleted, while the inventory system still matches the person
+    const inventoryProvider = getInventoryProvider();
+    if (inventoryProvider === "snipeit") {
+      const picked = normalizeInventoryAssets(assetsToCheckin, "snipeit").filter((asset) => asset.provider === "snipeit");
+      if (picked.length > 0) await checkinSnipeitAssets(picked, email, steps.inventory);
+    } else if (inventoryProvider === "ams") {
+      // AMS takes back everything at once; safe to repeat (a person who holds nothing gets zeros)
+      await checkinAllAms(email, initiatedBy, steps.inventory);
     }
 
     if (deleteUser) {
@@ -396,7 +454,7 @@ router.post("/execute", async (req, res) => {
     const hasErrors =
       (steps.email || []).some((x) => x.status === "failed") ||
       (steps.entra || []).some((x) => x.status === "failed") ||
-      (steps.snipeit || []).some((x) => x.status === "failed");
+      (steps.inventory || []).some((x) => x.status === "failed");
     if (hasErrors) {
       console.warn("[offboarding] Offboarding task completed with errors");
       task = updateTaskById(task.id, { status: "error", offboarding, errorMessage: "Offboarding completed with partial errors", executionLogs: logCollector.logs });

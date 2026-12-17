@@ -6,7 +6,7 @@ const session = require("express-session");
 const authRouter = require("./routes/auth");
 const settingsRouter = require("./routes/settings");
 const tasksRouter = require("./routes/tasks");
-const snipeitRouter = require("./routes/snipeit");
+const inventoryRouter = require("./routes/inventory");
 const objectIdRouter = require("./routes/objectId");
 const offboardingRouter = require("./routes/offboarding");
 const hrRouter = require("./routes/hr");
@@ -14,7 +14,7 @@ const externalRouter = require("./routes/external");
 const requireAuth = require("./middleware/requireAuth");
 const requireApiClient = require("./middleware/requireApiClient");
 const { requireMainAccess, requireProgressAccess, requireHrAccess } = require("./middleware/requireAuth");
-const { startSnipeitAssignWorker, processPendingAssignTasks } = require("./services/snipeitAssignWorker");
+const { startInventoryAssignWorker, processPendingAssignTasks } = require("./services/inventoryAssignWorker");
 const { startReminderWorker, processDueReminders } = require("./services/reminderWorker");
 const { startObjectIdLookupWorker, processPendingLookups } = require("./services/objectIdLookupWorker");
 const { startPtoPersonWorker, processPtoPersonJobs } = require("./services/ptoPersonWorker");
@@ -77,7 +77,7 @@ app.get("/health", (req, res) => {
 app.use("/auth", authRouter);
 app.use("/settings", requireAuth, requireMainAccess, settingsRouter);
 app.use("/tasks", requireAuth, requireMainAccess, tasksRouter);
-app.use("/snipeit", requireAuth, requireMainAccess, snipeitRouter);
+app.use("/inventory", requireAuth, requireMainAccess, inventoryRouter);
 app.use("/object-id", requireAuth, requireMainAccess, objectIdRouter);
 app.use("/pto-person", requireAuth, requireMainAccess, ptoPersonRouter);
 app.use("/offboarding", requireAuth, requireMainAccess, offboardingRouter);
@@ -121,9 +121,9 @@ app.use(express.static(path.join(__dirname, "..", "public")));
 
 app.listen(port, () => {
   console.log(`[server] Running on http://localhost:${port}`);
-  startSnipeitAssignWorker();
+  startInventoryAssignWorker();
   processPendingAssignTasks().catch((error) => {
-    console.error("[snipeit-worker] startup run failed", error.message);
+    console.error("[inventory-worker] startup run failed", error.message);
   });
   startReminderWorker();
   processDueReminders().catch((error) => {

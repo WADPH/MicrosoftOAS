@@ -1,6 +1,6 @@
 # Microsoft Onboarding & Offboarding Automation System (OAS)
 
-A self-hosted automation platform for managing employee onboarding and offboarding workflows integrated with Microsoft Graph, Snipe-IT asset management, Zammad ticketing and (optionally) Microsoft Teams notifications. Requests are created from the HR self-service page or the admin dashboard.
+A self-hosted automation platform for managing employee onboarding and offboarding workflows integrated with Microsoft Graph, an inventory system (Snipe-IT or the in-house AMS), Zammad ticketing and (optionally) Microsoft Teams notifications. Requests are created from the HR self-service page or the admin dashboard.
 
 **Tech Stack**: Node.js + Express + Microsoft Graph API + Docker
 
@@ -22,7 +22,7 @@ A self-hosted automation platform for managing employee onboarding and offboardi
 - [Docker Setup](#docker-setup)
 - [API Endpoints](#api-endpoints)
 - [Integrations](#integrations)
-  - [Snipe-IT Asset Management](#snipe-it-asset-management)
+  - [Inventory: Snipe-IT or AMS](#inventory-snipe-it-or-ams)
   - [Zammad Ticketing System](#zammad-ticketing-system)
   - [Equipment Ordering](#equipment-ordering)
   - [PTO Procurement (Workflow IT orders)](#pto-procurement-workflow-it-orders)
@@ -44,7 +44,7 @@ A self-hosted automation platform for managing employee onboarding and offboardi
 - **Multi-Tenant Support**: Manage multiple Azure AD tenants/organizations
 - **Per-Task Notes**: Free-text internal note field on every onboarding/offboarding task
 - **License Status Indicator**: Onboarding tasks show whether the target user already has a Business Premium license (not found / no license / licensed)
-- **Snipe-IT Integration**: Automated asset assignment to employees
+- **Inventory Integration** (Snipe-IT or AMS): Automated asset assignment to new employees and check-in on offboarding
 - **Zammad Integration**: Automatic ticket creation for IT support tasks
 - **Task Management**: Track and manage onboarding/offboarding tasks
 - **Web Dashboard**: User-friendly interface for monitoring and managing tasks
@@ -64,7 +64,7 @@ Before you begin, ensure you have:
 - **Docker & Docker Compose** (optional, for containerized deployment)
 - **Microsoft Azure Tenant**: Access to Azure AD
 - **Microsoft Graph API** credentials
-- **Snipe-IT Instance** (optional, for asset management)
+- **Snipe-IT or AMS instance** (optional, for asset management)
 - **Zammad Instance** (optional, for ticketing)
 
 ---
@@ -156,7 +156,7 @@ Configuration is split into two places. Every key lives in exactly one of them:
 | Where | What | Who writes it | When changes apply |
 |---|---|---|---|
 | `.env` | Secrets and deployment parameters: session secret, tenant credentials, `REDIRECT_URI`, mail sender, integration URLs/API keys, external API secrets | You, by hand. The app **never** writes it (mounted read-only in Docker) | After a restart |
-| `server/db/settings.json` | Business settings: access lists (admins / spectators / HR), mail recipients, integration on/off switches, Snipe-IT prefixes, Zammad default customer, reminder defaults, company matcher | The **Settings** window in the admin dashboard (or you, by hand) | Immediately, no restart |
+| `server/db/settings.json` | Business settings: access lists (admins / spectators / HR), mail recipients, integration on/off switches, inventory system (Snipe-IT / AMS) and Snipe-IT prefixes, Zammad default customer, reminder defaults, company matcher | The **Settings** window in the admin dashboard (or you, by hand) | Immediately, no restart |
 
 Rule of thumb: an integration's URL and key are secrets → `.env`; whether the integration is switched on is a business setting → `settings.json`.
 
@@ -203,9 +203,11 @@ DEFAULT_USAGE_LOCATION=US
 # Email sender (recipients are set in Settings)
 MAIL_SENDER_UPN=noreply@company.com
 
-# Snipe-IT (switch on/off and asset prefixes in Settings)
+# Inventory: Snipe-IT or AMS (pick the system, and Snipe-IT prefixes, in Settings)
 SNIPEIT_URL=https://inventory.company.com
 SNIPEIT_API_KEY=your-snipeit-api-key-here
+AMS_URL=https://ams.company.com  # base address, without /api/v1
+AMS_API_KEY=your-ams-api-key-here
 
 # Zammad (switch on/off and default customer in Settings)
 ZAMMAD_URL=https://zammad.company.com
@@ -229,7 +231,7 @@ Access lists are edited in **Settings → Access** (stored in `settings.json` �
 
 - **Admins** (`admin` role): full access to the main dashboard (`/`), `/progress` and `/hr`.
 - **Spectators** (`spectator` role): redirected to `/progress` after login; read-only progress dashboard only.
-- **HR** (`hr` role): redirected to `/hr` after login; HR self-service page and `/progress` only — no access to `/tasks`, `/offboarding`, `/settings`, or `/snipeit`.
+- **HR** (`hr` role): redirected to `/hr` after login; HR self-service page and `/progress` only — no access to `/tasks`, `/offboarding`, `/settings`, or `/inventory`.
 
 The role is re-checked on every request, so removing someone or changing their role takes effect immediately, even for an open session. If you ever lock yourself out, add your email to `access.admins` in `server/db/settings.json` by hand — no restart needed.
 
@@ -428,18 +430,27 @@ POST /hr/offboarding         # Create a simplified offboarding task
 
 ## Integrations
 
-### Snipe-IT Asset Management
+### Inventory: Snipe-IT or AMS
 
-Automatically assign IT assets (laptops, monitors, etc.) to new employees.
+Assign IT assets (laptops, monitors) to new employees and check them in on offboarding. Two inventory systems are supported, one at a time, chosen in **Settings → Inventory system**: **Snipe-IT** or **AMS** (the in-house Asset Management System). They work independently: assets picked in one are never sent to the other.
 
-**Features:**
-- Automatic asset assignment upon employee onboarding
-- Support for multiple asset types (laptops, monitors, peripherals)
-- Asset tracking and status management
+**What it does (both systems):**
+- Onboarding: pick free laptops/monitors on the task; on approve OAS queues an assign job, tries it at once, then every 5 minutes until the new user appears in the inventory system (gives up after 24 h, see **Settings → Pending assign tasks**). Each asset keeps its own result, so a retry never hands an asset out twice, and an asset that cannot go to the user (e.g. already someone else's) fails at once instead of being retried.
+- Offboarding: lists what the leaver holds and checks it in before the accounts are deleted.
+
+| | Snipe-IT | AMS |
+|---|---|---|
+| Picking free assets | By asset-tag prefix (laptop / monitor prefix in Settings) | By type: Laptop = every PC (mini PCs `MPC-` too), Monitor = monitors |
+| Offboarding | Checks in the assets you tick | Takes back everything the person holds (assets incl. phones, plus accessories); assets go to **In storage** |
+| History | — | Every change shows in the asset history as "Via OAS", naming the admin who approved / executed it |
 
 **Setup:**
-1. Set `SNIPEIT_URL` and `SNIPEIT_API_KEY` in `.env` and restart
-2. In **Settings → Snipe-IT**, switch it on and set the laptop/monitor asset-tag prefixes
+1. Set the URL and key of the system in `.env` and restart: `SNIPEIT_URL` + `SNIPEIT_API_KEY`, or `AMS_URL` + `AMS_API_KEY` (`AMS_URL` is the base address of AMS, without `/api/v1`; the key is issued to OAS by IT in AMS)
+2. In **Settings → Inventory system**, pick the system (for Snipe-IT also set the laptop/monitor asset-tag prefixes)
+
+**Switching systems.** Pending assign jobs of the previous system are not moved: on their next run they are marked **Skipped** ("provider changed") and the task log says to assign those assets by hand in the old system. Assets already picked on an unapproved task in the old system are dropped from it.
+
+Settings files written before AMS existed (`integrations.snipeit.enabled`) are read as "Snipe-IT" or "Disabled", and the job file `server/db/snipeit_assign.json` is moved to `server/db/inventory_assign.json` on first start.
 
 ### Zammad Ticketing System
 
@@ -505,9 +516,9 @@ At the very end of approve, OAS tells PTO about the new hire so PTO creates the 
 
 ## HR Self-Service Page
 
-A restricted page (`/hr`) that lets HR staff submit onboarding/offboarding requests without exposing the full admin dashboard (no license assignment, no Snipe-IT, no Graph user deletion, etc. — see below for what still happens automatically in the background).
+A restricted page (`/hr`) that lets HR staff submit onboarding/offboarding requests without exposing the full admin dashboard (no license assignment, no inventory (Snipe-IT / AMS), no Graph user deletion, etc. — see below for what still happens automatically in the background).
 
-**Access:** Only users in the **HR** access list (see [Access Roles](#access-roles)) and admins. After SSO login, HR users are redirected straight to `/hr` and can also open `/progress`; every other route (`/`, `/tasks`, `/offboarding`, `/settings`, `/snipeit`) returns `403 Forbidden` for this role.
+**Access:** Only users in the **HR** access list (see [Access Roles](#access-roles)) and admins. After SSO login, HR users are redirected straight to `/hr` and can also open `/progress`; every other route (`/`, `/tasks`, `/offboarding`, `/settings`, `/inventory`) returns `403 Forbidden` for this role.
 
 **Onboarding tab** — fields: Name Surname (single field — typed as one string, e.g. "Jane Doe", and split automatically into first/last name), Company (dropdown, built from [Company Matcher Configuration](#company-matcher-configuration)), Position *(optional)*, Mobile Number *(optional)*, Line Manager (searched from the company's tenant), Date (native date picker only — no manual typing). Only Name Surname, Company, Line Manager and Date are required to submit. While PTO is on, a PTO block adds Residency *(required)*, Full name (Azerbaijani), Contract end date, Grade, ID serial number and Birth date *(optional)*, and Position becomes required.
 
@@ -550,11 +561,11 @@ Do **not** try to reconstruct the card manually inside the flow (e.g. with `conc
 ### Step 3 — Get the trigger URL and configure `.env`
 
 1. Save the flow, then open the trigger step — it now shows an **HTTP POST URL**. Copy it.
-2. Treat this URL as a secret (it works like a password — anyone with it can post to your channel). Add it directly to `.env` on the server (it is **not** editable from the web Settings UI, for the same reason `ZAMMAD_URL`/`SNIPEIT_URL` aren't):
+2. Treat this URL as a secret (it works like a password — anyone with it can post to your channel). Add it directly to `.env` on the server (it is **not** editable from the web Settings UI, for the same reason `ZAMMAD_URL`/`SNIPEIT_URL`/`AMS_URL` aren't):
    ```env
    TEAMS_NOTIFICATIONS_WEBHOOK_URL=https://your-flow-trigger-url...
    ```
-3. Restart the app, then switch the feature on in **Settings → Teams notifications** (stored as `integrations.teams.enabled` in `settings.json`). Switching it on is rejected with a clear error if the webhook URL above isn't set in `.env` yet — the same rule applies to Zammad, Snipe-IT and PTO.
+3. Restart the app, then switch the feature on in **Settings → Teams notifications** (stored as `integrations.teams.enabled` in `settings.json`). Switching it on is rejected with a clear error if the webhook URL above isn't set in `.env` yet — the same rule applies to Zammad, Snipe-IT, AMS and PTO.
 
 ### Step 4 — Test the flow directly (before relying on the app)
 
@@ -623,7 +634,7 @@ OAS/
 │   │   ├── auth.js                 # Authentication endpoints
 │   │   ├── tasks.js                # Task management endpoints
 │   │   ├── settings.js             # Settings management endpoints
-│   │   ├── snipeit.js              # Snipe-IT integration endpoints
+│   │   ├── inventory.js            # Inventory endpoints (config, free assets, assign jobs)
 │   │   ├── offboarding.js          # Offboarding workflow
 │   │   └── hr.js                   # HR self-service page endpoints
 │   ├── services/
@@ -633,9 +644,13 @@ OAS/
 │   │   ├── offboardingPayload.js   # Shared offboarding task payload builder (admin + HR page)
 │   │   ├── teamsNotify.js          # Teams notification Adaptive Card builder/sender (optional feature)
 │   │   ├── teamsDefaultsStore.js   # Saved default Teams note/mentions per request type (HR page)
-│   │   ├── snipeit.service.js      # Snipe-IT service
-│   │   ├── snipeitAssignStore.js   # Snipe-IT assignment storage
-│   │   ├── snipeitAssignWorker.js  # Snipe-IT assignment worker
+│   │   ├── inventory.service.js    # Picks the inventory system chosen in Settings
+│   │   ├── inventoryAsset.js       # Asset shape shared by both systems
+│   │   ├── inventoryHttp.js        # HTTP helper for both systems (timeout, retryable errors)
+│   │   ├── snipeit.service.js      # Snipe-IT client
+│   │   ├── ams.service.js          # AMS client
+│   │   ├── inventoryAssignStore.js # Assign jobs storage (inventory_assign.json)
+│   │   ├── inventoryAssignWorker.js # Assign jobs worker (retries until the user appears)
 │   │   ├── taskStore.js            # Task storage service
 │   │   ├── tenantConfig.js         # Tenant configuration
 │   │   ├── settingsService.js      # Business settings (settings.json): load/cache, validation, atomic save, audit
@@ -653,7 +668,7 @@ OAS/
 │       ├── settings.json.bak       # Previous settings version (git-ignored)
 │       ├── settings-audit.log      # Who changed which settings and when (git-ignored)
 │       ├── tasks.json              # Tasks database
-│       ├── snipeit_assign.json     # Snipe-IT assignments database
+│       ├── inventory_assign.json   # Inventory assign jobs (Snipe-IT / AMS)
 │       └── teamsDefaults.json      # Saved default Teams note/mentions per request type (created on demand, git-ignored)
 ├── .env.example                     # Environment variables example
 ├── .dockerignore                    # Docker ignore file
@@ -670,7 +685,7 @@ OAS/
 ### Data Storage
 - Tasks are stored in `server/db/tasks.json` (JSON file-based storage)
 - Business settings are stored in `server/db/settings.json` (see [Configuration Model](#configuration-model))
-- Snipe-IT assignments are stored in `server/db/snipeit_assign.json`
+- Inventory assign jobs (Snipe-IT / AMS) are stored in `server/db/inventory_assign.json`
 - Duplicate key: `fullName + startDate` (prevents duplicate employee entries)
 
 ### Email Handling
@@ -728,7 +743,7 @@ OAS/
 - Ensure `server/db/` directory has write permissions
 
 ### An integration toggle won't save / "Save failed" in Settings
-- Expected validation: switching Teams notifications, Zammad, Snipe-IT or PTO **on** is rejected until its URL/key is set in `.env` and the app has been restarted (see [Teams Notifications](#teams-notifications-optional), Step 3). The Settings window shows "Not set in .env" next to each missing secret.
+- Expected validation: switching Teams notifications, Zammad, Snipe-IT, AMS or PTO **on** is rejected until its URL/key is set in `.env` and the app has been restarted (see [Teams Notifications](#teams-notifications-optional), Step 3). The Settings window shows "Not set in .env" next to each missing secret.
 - The check only runs when a switch goes from off to on, so it never blocks saving other settings.
 
 ### "Settings were changed since you opened them"

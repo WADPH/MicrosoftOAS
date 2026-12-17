@@ -3,6 +3,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { findCompanyMatcherByHints } = require("../parser");
 const { getSettings } = require("./settingsService");
+const { normalizeInventoryAssets } = require("./inventoryAsset");
 
 const DB_PATH = path.join(__dirname, "..", "db", "tasks.json");
 const NOT_SPECIFIED = "not specified";
@@ -94,6 +95,17 @@ function buildDefaultMails(taskLike) {
   };
 }
 
+// AMS accessories a leaver holds (returned by AMS check-in-all along with the assets)
+function normalizeAccessories(list) {
+  return (Array.isArray(list) ? list : [])
+    .map((row) => ({
+      name: String(row?.name || "").trim(),
+      category: String(row?.category || "").trim(),
+      quantity: Math.max(1, Number(row?.quantity) || 1)
+    }))
+    .filter((row) => row.name);
+}
+
 function normalizeOffboardingPayload(value = {}) {
   const user = value?.user || {};
   return {
@@ -132,17 +144,9 @@ function normalizeOffboardingPayload(value = {}) {
           }))
           .filter((row) => row.id || row.userPrincipalName || row.mail)
       : [],
-    assetsToCheckin: Array.isArray(value.assetsToCheckin)
-      ? value.assetsToCheckin
-          .map((row) => ({
-            id: Number(row?.id || row),
-            asset_tag: String(row?.asset_tag || row?.assetTag || "").trim(),
-            model: String(row?.model || "").trim(),
-            notes: String(row?.notes || "").trim(),
-            companyName: String(row?.companyName || "").trim()
-          }))
-          .filter((row) => Number.isFinite(row.id))
-      : []
+    // Snipe-IT: the assets picked for check-in. AMS: what the person held (AMS takes back all of it).
+    assetsToCheckin: normalizeInventoryAssets(value.assetsToCheckin, "snipeit"),
+    accessoriesToReturn: normalizeAccessories(value.accessoriesToReturn)
   };
 }
 
@@ -215,18 +219,8 @@ function normalizeTask(task = {}) {
     skipLicense: Boolean(task.skipLicense),
     licenseRequired: task.licenseRequired !== false,
     assets,
-    snipeitAssets: Array.isArray(task.snipeitAssets)
-      ? task.snipeitAssets
-          .map((asset) => ({
-            id: Number(asset?.id),
-            asset_tag: String(asset?.asset_tag || "").trim(),
-            model: String(asset?.model || "").trim(),
-            notes: String(asset?.notes || "").trim(),
-            companyName: String(asset?.companyName || "").trim(),
-            type: String(asset?.type || "").trim().toLowerCase()
-          }))
-          .filter((asset) => Number.isFinite(asset.id) && asset.asset_tag)
-      : [],
+    // Assets picked in the inventory system (Snipe-IT or AMS); tasks saved before AMS have snipeitAssets
+    inventoryAssets: normalizeInventoryAssets(task.inventoryAssets ?? task.snipeitAssets, "snipeit"),
     entraGroups: Array.isArray(task.entraGroups)
       ? task.entraGroups
           .map((group) => ({

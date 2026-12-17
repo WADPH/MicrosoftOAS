@@ -1,38 +1,41 @@
 const express = require("express");
-const { getSnipeitConfig, getAssetsByPrefix, isEnabled } = require("../services/snipeit.service");
+const { getInventoryConfig, getService } = require("../services/inventory.service");
+const { PICK_TYPES } = require("../services/inventoryAsset");
+const { toClientStatus } = require("../services/inventoryHttp");
 const {
   listAssignTasks,
   removeAssignTaskById,
   getAssignTaskById
-} = require("../services/snipeitAssignStore");
-const { processPendingAssignTasks, CHECK_INTERVAL_MS } = require("../services/snipeitAssignWorker");
+} = require("../services/inventoryAssignStore");
+const { processPendingAssignTasks, CHECK_INTERVAL_MS } = require("../services/inventoryAssignWorker");
 
 const router = express.Router();
 
 router.get("/config", (req, res) => {
   return res.json({
     ok: true,
-    ...getSnipeitConfig(),
+    ...getInventoryConfig(),
     checkIntervalMs: CHECK_INTERVAL_MS
   });
 });
 
+// Free assets of a kind (laptop / monitor) in the chosen inventory system
 router.get("/assets", async (req, res) => {
   try {
-    if (!isEnabled()) {
+    const service = getService();
+    if (!service) {
       return res.json({ ok: true, enabled: false, assets: [] });
     }
 
-    const prefix = String(req.query.prefix || "").trim();
-    if (!prefix) {
-      return res.status(400).json({ ok: false, error: "prefix is required" });
+    const type = String(req.query.type || "").trim().toLowerCase();
+    if (!PICK_TYPES.includes(type)) {
+      return res.status(400).json({ ok: false, error: `type must be one of: ${PICK_TYPES.join(", ")}` });
     }
 
-    const assets = await getAssetsByPrefix(prefix, 500);
+    const assets = await service.listAvailableAssets(type);
     return res.json({ ok: true, enabled: true, assets });
   } catch (error) {
-    const status = Number(error.status || 500);
-    return res.status(status).json({ ok: false, error: error.message || "Failed to fetch assets" });
+    return res.status(toClientStatus(error)).json({ ok: false, error: error.message || "Failed to fetch assets" });
   }
 });
 

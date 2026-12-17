@@ -18,6 +18,8 @@ const SETTINGS_PATH = path.join(DB_DIR, "settings.json");
 const BACKUP_PATH = path.join(DB_DIR, "settings.json.bak");
 const AUDIT_PATH = path.join(DB_DIR, "settings-audit.log");
 const SCHEMA_VERSION = 1;
+// Inventory system used for asset assign/check-in: "" (none), "snipeit" or "ams"
+const INVENTORY_PROVIDERS = ["", "snipeit", "ams"];
 
 // .env keys that used to hold these settings. They are imported once (when settings.json does not
 // exist yet) and ignored afterwards.
@@ -138,7 +140,9 @@ function defaultSettings() {
       onboardingDefaultDays: []
     },
     integrations: {
-      snipeit: { enabled: false, laptopPrefix: "PC-", monitorPrefix: "MN-" },
+      inventory: { provider: "" },
+      // Snipe-IT picks assets by asset-tag prefix; AMS by type, so it has nothing to set here
+      snipeit: { laptopPrefix: "PC-", monitorPrefix: "MN-" },
       zammad: { enabled: false, defaultCustomer: "" },
       teams: { enabled: false },
       pto: {
@@ -195,6 +199,15 @@ function normalizeProcurement(value = {}) {
   return { enabled: toBool(source.enabled, false), itemTypes, requesters };
 }
 
+// Older files had only Snipe-IT, switched on by integrations.snipeit.enabled
+function normalizeInventoryProvider(integrations) {
+  if (isPlainObject(integrations.inventory) && integrations.inventory.provider !== undefined) {
+    const provider = String(integrations.inventory.provider ?? "").trim().toLowerCase();
+    return INVENTORY_PROVIDERS.includes(provider) ? provider : "";
+  }
+  return toBool(integrations.snipeit?.enabled, false) ? "snipeit" : "";
+}
+
 // Lenient: coerces whatever is on disk (or in a request) into the full typed shape, filling defaults.
 function normalizeSettings(raw = {}) {
   const base = defaultSettings();
@@ -224,8 +237,8 @@ function normalizeSettings(raw = {}) {
       onboardingDefaultDays: toDayList(reminders.onboardingDefaultDays)
     },
     integrations: {
+      inventory: { provider: normalizeInventoryProvider(integrations) },
       snipeit: {
-        enabled: toBool(snipeit.enabled, base.integrations.snipeit.enabled),
         laptopPrefix: String(snipeit.laptopPrefix ?? base.integrations.snipeit.laptopPrefix).trim(),
         monitorPrefix: String(snipeit.monitorPrefix ?? base.integrations.snipeit.monitorPrefix).trim()
       },
@@ -253,6 +266,7 @@ function getEnvironmentStatus() {
     redirectUri: String(process.env.REDIRECT_URI || "").trim(),
     mailSender: String(process.env.MAIL_SENDER_UPN || "").trim(),
     snipeitConfigured: isHttpUrl(process.env.SNIPEIT_URL) && Boolean(String(process.env.SNIPEIT_API_KEY || "").trim()),
+    amsConfigured: isHttpUrl(process.env.AMS_URL) && Boolean(String(process.env.AMS_API_KEY || "").trim()),
     zammadConfigured: isHttpUrl(process.env.ZAMMAD_URL) && Boolean(String(process.env.ZAMMAD_API_TOKEN || "").trim()),
     teamsWebhookConfigured: isHttpUrl(process.env.TEAMS_NOTIFICATIONS_WEBHOOK_URL),
     ptoConfigured: isHttpUrl(process.env.PTO_API_URL) && Boolean(String(process.env.PTO_API_SCOPE || "").trim()),
@@ -333,9 +347,11 @@ function validateSettings(next, previous, { userEmail = "" } = {}) {
   validateEmails("Reminder notification To", next.reminders.notify.to);
   validateEmails("Reminder notification CC", next.reminders.notify.cc);
 
-  const { snipeit, zammad, teams, pto } = next.integrations;
-  if (!snipeit.laptopPrefix) throw httpError(400, "Snipe-IT laptop prefix is required");
-  if (!snipeit.monitorPrefix) throw httpError(400, "Snipe-IT monitor prefix is required");
+  const { inventory, snipeit, zammad, teams, pto } = next.integrations;
+  if (inventory.provider === "snipeit") {
+    if (!snipeit.laptopPrefix) throw httpError(400, "Snipe-IT laptop prefix is required");
+    if (!snipeit.monitorPrefix) throw httpError(400, "Snipe-IT monitor prefix is required");
+  }
   if (zammad.defaultCustomer && !isValidEmail(zammad.defaultCustomer)) {
     throw httpError(400, "Zammad default customer must be a valid email address");
   }
@@ -343,8 +359,13 @@ function validateSettings(next, previous, { userEmail = "" } = {}) {
   // Turning an integration on needs its secrets in .env. Checked only on the off->on switch, so a
   // later problem in .env never blocks saving unrelated settings.
   const prev = previous.integrations;
-  if (snipeit.enabled && !prev.snipeit.enabled && !env.snipeitConfigured) {
-    throw httpError(400, "Set SNIPEIT_URL and SNIPEIT_API_KEY in .env before enabling Snipe-IT");
+  if (inventory.provider !== prev.inventory.provider) {
+    if (inventory.provider === "snipeit" && !env.snipeitConfigured) {
+      throw httpError(400, "Set SNIPEIT_URL and SNIPEIT_API_KEY in .env before enabling Snipe-IT");
+    }
+    if (inventory.provider === "ams" && !env.amsConfigured) {
+      throw httpError(400, "Set AMS_URL and AMS_API_KEY in .env before enabling AMS");
+    }
   }
   if (zammad.enabled && !prev.zammad.enabled && !env.zammadConfigured) {
     throw httpError(400, "Set ZAMMAD_URL and ZAMMAD_API_TOKEN in .env before enabling Zammad");
@@ -384,8 +405,8 @@ function importFromEnv() {
       onboardingDefaultDays: env.ONBOARDING_DEFAULT_REMINDER_DAYS
     },
     integrations: {
+      inventory: { provider: toBool(env.SNIPEIT_ENABLED, false) ? "snipeit" : "" },
       snipeit: {
-        enabled: env.SNIPEIT_ENABLED,
         laptopPrefix: env.SNIPEIT_LAPTOP_PREFIX || "PC-",
         monitorPrefix: env.SNIPEIT_MONITOR_PREFIX || "MN-"
       },
@@ -514,7 +535,7 @@ function getSettingsForUi() {
     updatedBy: doc.updatedBy,
     settings: stripMeta(doc),
     environment: getEnvironmentStatus(),
-    options: { assetKeys: ASSET_KEYS }
+    options: { assetKeys: ASSET_KEYS, inventoryProviders: INVENTORY_PROVIDERS }
   };
 }
 

@@ -1,13 +1,26 @@
+// Inventory assign jobs: assets picked on an onboarding, handed to the new user by the worker.
+// Each job belongs to one inventory system (provider) and keeps a result per asset, so a retry
+// never hands out an asset twice.
+
 const path = require("path");
 const fs = require("fs");
+const { normalizeInventoryAsset, normalizeProvider } = require("./inventoryAsset");
 
-const DB_PATH = path.join(__dirname, "..", "db", "snipeit_assign.json");
+const DB_DIR = path.join(__dirname, "..", "db");
+const DB_PATH = path.join(DB_DIR, "inventory_assign.json");
+// Jobs of the Snipe-IT-only version; moved to DB_PATH on first use
+const LEGACY_DB_PATH = path.join(DB_DIR, "snipeit_assign.json");
 const RETRY_MINUTES = 5;
+const ASSET_STATUSES = ["pending", "assigned", "failed"];
 
 function ensureDbFile() {
-  if (!fs.existsSync(DB_PATH)) {
-    fs.writeFileSync(DB_PATH, "[]", "utf8");
+  if (fs.existsSync(DB_PATH)) return;
+  if (fs.existsSync(LEGACY_DB_PATH)) {
+    fs.renameSync(LEGACY_DB_PATH, DB_PATH);
+    console.log("[inventoryAssignStore] Moved snipeit_assign.json to inventory_assign.json");
+    return;
   }
+  fs.writeFileSync(DB_PATH, "[]", "utf8");
 }
 
 function readTasks() {
@@ -19,7 +32,7 @@ function readTasks() {
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
   } catch (error) {
-    console.error("[snipeitAssignStore] Failed to parse snipeit_assign.json", error.message);
+    console.error("[inventoryAssignStore] Failed to parse inventory_assign.json", error.message);
     return [];
   }
 }
@@ -29,25 +42,25 @@ function writeTasks(tasks) {
   fs.writeFileSync(DB_PATH, JSON.stringify(tasks, null, 2), "utf8");
 }
 
-function normalizeAsset(asset) {
+function normalizeJobAsset(raw, provider, jobStatus) {
+  const asset = normalizeInventoryAsset({ ...raw, provider }, provider);
   if (!asset) return null;
-  const id = Number(asset.id);
-  const assetTag = String(asset.asset_tag || asset.assetTag || "").trim();
-  if (!Number.isFinite(id) || !assetTag) return null;
-
+  // Jobs saved before per-asset results: a completed job assigned all of them
+  const fallback = jobStatus === "completed" ? "assigned" : "pending";
+  const assignStatus = ASSET_STATUSES.includes(raw?.assignStatus) ? raw.assignStatus : fallback;
   return {
-    id,
-    asset_tag: assetTag,
-    model: String(asset.model || "").trim(),
-    notes: String(asset.notes || "").trim(),
-    companyName: String(asset.companyName || "").trim(),
-    type: String(asset.type || "").trim().toLowerCase()
+    ...asset,
+    assignStatus,
+    assignError: assignStatus === "failed" ? String(raw?.assignError || "").trim() : "",
+    assignedAt: assignStatus === "assigned" && raw?.assignedAt ? String(raw.assignedAt) : null
   };
 }
 
 function normalizeTask(raw = {}) {
+  const provider = normalizeProvider(raw.provider, "snipeit");
+  const status = String(raw.status || "pending");
   const assets = Array.isArray(raw.assets)
-    ? raw.assets.map((item) => normalizeAsset(item)).filter(Boolean)
+    ? raw.assets.map((item) => normalizeJobAsset(item, provider, status)).filter(Boolean)
     : [];
 
   const now = new Date().toISOString();
@@ -62,9 +75,12 @@ function normalizeTask(raw = {}) {
 
   return {
     id: String(raw.id || `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`),
-    type: "SNIPEIT_ASSIGN",
-    status: String(raw.status || "pending"),
+    type: "INVENTORY_ASSIGN",
+    provider,
+    status,
     email: String(raw.email || "").trim().toLowerCase(),
+    // Admin who approved the onboarding; AMS names them in the asset history
+    performedBy: String(raw.performedBy || "").trim().toLowerCase(),
     createdAt: safeCreatedAt,
     updatedAt: String(raw.updatedAt || safeCreatedAt),
     lastAttemptAt,
@@ -81,24 +97,13 @@ function listAssignTasks() {
   return readTasks().map((item) => normalizeTask(item));
 }
 
-function upsertTask(task) {
-  const tasks = listAssignTasks();
-  const normalized = normalizeTask(task);
-  const index = tasks.findIndex((row) => row.id === normalized.id);
-  if (index >= 0) {
-    tasks[index] = normalized;
-  } else {
-    tasks.unshift(normalized);
-  }
-  writeTasks(tasks);
-  return normalized;
-}
-
-function addAssignTask({ email, assets, taskId }) {
+function addAssignTask({ provider, email, assets, taskId, performedBy }) {
   const normalized = normalizeTask({
+    provider,
     email,
-    assets,
+    assets: (assets || []).map((asset) => ({ ...asset, assignStatus: "pending" })),
     taskId,
+    performedBy,
     status: "pending",
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -146,6 +151,5 @@ module.exports = {
   getAssignTaskById,
   updateAssignTaskById,
   removeAssignTaskById,
-  upsertTask,
   normalizeTask
 };

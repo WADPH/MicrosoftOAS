@@ -316,7 +316,7 @@
     setBadge("license", skip ? "Skip" : byEmail ? "Email" : "", "muted");
 
     const equipmentCount = countChecked(onboardingDetails.querySelector(".assets"))
-      + ($("selectedSnipeitAssets")?.querySelectorAll(".snipeitSelectedItem").length || 0);
+      + ($("selectedInventoryAssets")?.querySelectorAll(".inventorySelectedItem").length || 0);
     setBadge("equipment", equipmentCount ? String(equipmentCount) : "", "muted");
 
     const groups = $("onboardingGroupsList")?.querySelectorAll(".groupTag").length || 0;

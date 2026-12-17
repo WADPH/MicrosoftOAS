@@ -50,9 +50,10 @@ const {
   addUserToGroup
 } = require("../services/graph");
 const { sendLicenseRequestMail, sendAssetsMail } = require("../services/mail");
-const { isEnabled } = require("../services/snipeit.service");
-const { addAssignTask } = require("../services/snipeitAssignStore");
-const { processPendingAssignTasks } = require("../services/snipeitAssignWorker");
+const { getProvider: getInventoryProvider, getProviderLabel: getInventoryProviderLabel } = require("../services/inventory.service");
+const { PICK_TYPES, normalizeInventoryAsset, assetKey, assetLabel } = require("../services/inventoryAsset");
+const { addAssignTask } = require("../services/inventoryAssignStore");
+const { processPendingAssignTasks } = require("../services/inventoryAssignWorker");
 const { listAgents, createManualOnboardingTicket, createManualOffboardingTicket } = require("../services/zammad.service");
 const { createExecutionLogger, createLogCollector } = require("../services/executionLog");
 
@@ -131,44 +132,50 @@ async function waitForLicenseAssignment(email, skuId, tenantKey, attempts = 5, d
   return lastUser;
 }
 
-function validateSnipeitAssetsInput(input) {
+function badRequest(message) {
+  const error = new Error(message);
+  error.status = 400;
+  return error;
+}
+
+// Assets picked for the new user, all from the inventory system chosen now
+function validateInventoryAssetsInput(input) {
   if (!Array.isArray(input)) {
-    const error = new Error("snipeitAssets must be an array");
-    error.status = 400;
-    throw error;
+    throw badRequest("inventoryAssets must be an array");
   }
 
   if (input.length === 0) return [];
 
-  if (!isEnabled()) {
-    const error = new Error("Snipe-IT integration is disabled");
-    error.status = 400;
-    throw error;
+  const provider = getInventoryProvider();
+  if (!provider) {
+    throw badRequest("Inventory integration is disabled");
   }
-
+  const label = getInventoryProviderLabel(provider);
   const { laptopPrefix, monitorPrefix } = getSettings().integrations.snipeit;
   const allowedPrefixes = [laptopPrefix, monitorPrefix].filter(Boolean);
 
-  const normalized = input.map((asset) => ({
-    id: Number(asset?.id),
-    asset_tag: String(asset?.asset_tag || "").trim(),
-    model: String(asset?.model || "").trim(),
-    notes: String(asset?.notes || "").trim(),
-    companyName: String(asset?.companyName || "").trim(),
-    type: String(asset?.type || "").trim().toLowerCase()
-  }));
-
-  for (const asset of normalized) {
-    if (!Number.isFinite(asset.id) || !asset.asset_tag) {
-      const error = new Error("Each Snipe-IT asset must include id and asset_tag");
-      error.status = 400;
-      throw error;
+  const normalized = [];
+  const seen = new Set();
+  for (const raw of input) {
+    const rawProvider = String(raw?.provider || "").trim().toLowerCase();
+    if (rawProvider && rawProvider !== provider) {
+      const tag = String(raw?.asset_tag || "").trim() || "(no tag)";
+      throw badRequest(`Asset ${tag} is from ${getInventoryProviderLabel(rawProvider)}, but the inventory system is ${label}`);
     }
-    if (!allowedPrefixes.some((prefix) => asset.asset_tag.startsWith(prefix))) {
-      const error = new Error(`Asset ${asset.asset_tag} does not match configured Snipe-IT prefixes`);
-      error.status = 400;
-      throw error;
+    const asset = normalizeInventoryAsset({ ...raw, provider }, provider);
+    if (!asset || !asset.asset_tag) {
+      throw badRequest(provider === "snipeit" ? "Each Snipe-IT asset must include id and asset_tag" : "Each AMS asset must include asset_tag");
     }
+    if (asset.type && !PICK_TYPES.includes(asset.type)) {
+      throw badRequest(`Asset ${asset.asset_tag}: type must be one of ${PICK_TYPES.join(", ")}`);
+    }
+    if (provider === "snipeit" && !allowedPrefixes.some((prefix) => asset.asset_tag.startsWith(prefix))) {
+      throw badRequest(`Asset ${asset.asset_tag} does not match configured Snipe-IT prefixes`);
+    }
+    const key = assetKey(asset);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    normalized.push(asset);
   }
 
   return normalized;
@@ -521,7 +528,7 @@ router.patch("/:id", async (req, res) => {
     "errorMessage",
     "licenseMail",
     "assetsMail",
-    "snipeitAssets",
+    "inventoryAssets",
     "entraGroups",
     "isResident",
     "fullNameAzerbaijani",
@@ -554,12 +561,12 @@ router.patch("/:id", async (req, res) => {
     }
   }
 
-  if (Object.prototype.hasOwnProperty.call(updates, "snipeitAssets")) {
+  if (Object.prototype.hasOwnProperty.call(updates, "inventoryAssets")) {
     try {
-      updates.snipeitAssets = validateSnipeitAssetsInput(updates.snipeitAssets);
+      updates.inventoryAssets = validateInventoryAssetsInput(updates.inventoryAssets);
     } catch (error) {
       const status = Number(error.status || 400);
-      return res.status(status).json({ error: error.message || "Invalid snipeitAssets" });
+      return res.status(status).json({ error: error.message || "Invalid inventoryAssets" });
     }
   }
   if (["isResident", "fullNameAzerbaijani", "leaveDate", "startDate", "grade", "idSerialNumber", "birthDate"].some((key) => Object.prototype.hasOwnProperty.call(updates, key))) {
@@ -889,30 +896,42 @@ router.post("/:id/approve", async (req, res) => {
     }
 
     try {
-      const selectedSnipeitAssets = Array.isArray(task.snipeitAssets) ? task.snipeitAssets : [];
-      if (isEnabled() && selectedSnipeitAssets.length > 0) {
+      const provider = getInventoryProvider();
+      const label = getInventoryProviderLabel(provider);
+      const pickedAssets = Array.isArray(task.inventoryAssets) ? task.inventoryAssets : [];
+      // Assets picked before the inventory system was switched in Settings cannot go to the new one
+      const otherSystemAssets = pickedAssets.filter((asset) => asset.provider !== provider);
+      const assetsToAssign = pickedAssets.filter((asset) => asset.provider === provider);
+      if (provider && otherSystemAssets.length > 0) {
+        console.warn(
+          `[approve] Skipping ${otherSystemAssets.map(assetLabel).join(", ")}: picked in ${getInventoryProviderLabel(otherSystemAssets[0].provider)}, but the inventory system is ${label} now`
+        );
+      }
+      if (provider && assetsToAssign.length > 0) {
         const assignTask = addAssignTask({
+          provider,
           email: task.email,
-          assets: selectedSnipeitAssets,
-          taskId: task.id
+          assets: assetsToAssign,
+          taskId: task.id,
+          performedBy: req.user?.email
         });
-        console.log(`[approve] Snipe-IT assign task queued: ${assignTask.id}`);
+        console.log(`[approve] ${label} assign task queued: ${assignTask.id}`);
         try {
           const immediate = await processPendingAssignTasks({ taskId: assignTask.id, force: true });
-          console.log(`[approve] Snipe-IT immediate assign attempt finished for ${assignTask.id}: ${JSON.stringify(immediate)}`);
+          console.log(`[approve] ${label} immediate assign attempt finished for ${assignTask.id}: ${JSON.stringify(immediate)}`);
         } catch (immediateError) {
-          console.warn(`[approve] Snipe-IT immediate assign attempt failed for ${assignTask.id}: ${immediateError.message}`);
+          console.warn(`[approve] ${label} immediate assign attempt failed for ${assignTask.id}: ${immediateError.message}`);
         }
-        steps.push({ step: "snipeit_assign", action: "queued", success: true, assignTaskId: assignTask.id });
-      } else if (!isEnabled() && selectedSnipeitAssets.length > 0) {
-        console.warn("[approve] Snipe-IT assets selected but integration disabled, skipping queue");
-        steps.push({ step: "snipeit_assign", action: "skipped_disabled", success: true });
+        steps.push({ step: "inventory_assign", provider, action: "queued", success: true, assignTaskId: assignTask.id });
+      } else if (!provider && pickedAssets.length > 0) {
+        console.warn("[approve] Inventory assets selected but the integration is disabled, skipping queue");
+        steps.push({ step: "inventory_assign", action: "skipped_disabled", success: true });
       } else {
-        steps.push({ step: "snipeit_assign", action: "skipped_no_assets", success: true });
+        steps.push({ step: "inventory_assign", provider, action: "skipped_no_assets", success: true });
       }
-    } catch (snipeitError) {
-      console.error("[approve] Snipe-IT queue step failed", snipeitError);
-      stepErrors.push({ step: "snipeit_assign", message: snipeitError.message || "unknown snipeit error" });
+    } catch (inventoryError) {
+      console.error("[approve] Inventory queue step failed", inventoryError);
+      stepErrors.push({ step: "inventory_assign", message: inventoryError.message || "unknown inventory error" });
     }
 
     // PTO Procurement, at the very end: tell PTO about the new hire (PTO creates the user), then

@@ -17,7 +17,8 @@
     "onboardingDefaultDays": [3, 1]
   },
   "integrations": {
-    "snipeit": { "enabled": false, "laptopPrefix": "PC-", "monitorPrefix": "MN-" },
+    "inventory": { "provider": "" },
+    "snipeit": { "laptopPrefix": "PC-", "monitorPrefix": "MN-" },
     "zammad": { "enabled": false, "defaultCustomer": "" },
     "teams": { "enabled": false },
     "pto": {

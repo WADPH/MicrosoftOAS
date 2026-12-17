@@ -594,22 +594,22 @@
                     </div>
                   </details>
 
-                  <section id="snipeitAssetsControls" class="formSection hidden">
+                  <section id="inventoryAssetsControls" class="formSection hidden">
                     <div class="formSectionHead">
-                      <h3>Assign from Snipe-IT stock</h3>
-                      <p class="metaSmall">Free devices are assigned once the user appears in Snipe-IT</p>
+                      <h3>Assign from <span data-inventory-label>Inventory</span> stock</h3>
+                      <p id="inventoryAssetsHint" class="metaSmall">Free devices are assigned once the user appears in the inventory system</p>
                     </div>
                     <div class="formSectionBody">
                       <div class="inlineRow">
-                        <button id="chooseLaptopBtn" type="button" class="ghost">Choose laptop</button>
+                        <button id="chooseLaptopBtn" type="button" class="ghost">Choose <span id="inventoryLaptopBtnText">Laptop</span></button>
                         <button id="chooseMonitorBtn" type="button" class="ghost">Choose monitor</button>
-                        <button id="goToSnipeitBtn" type="button" class="ghost withIcon pushRight">
-                          Open Snipe-IT
+                        <button id="goToInventoryBtn" type="button" class="ghost withIcon pushRight">
+                          Open <span data-inventory-label>Inventory</span>
                           <svg class="icon iconSm" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
                         </button>
                       </div>
-                      <div id="selectedSnipeitAssetsWrap" class="hidden subBlock">
-                        <div id="selectedSnipeitAssets" class="snipeitSelectedList"></div>
+                      <div id="selectedInventoryAssetsWrap" class="hidden subBlock">
+                        <div id="selectedInventoryAssets" class="inventorySelectedList"></div>
                       </div>
                     </div>
                   </section>
@@ -633,7 +633,7 @@
                     </div>
                     <div class="formSectionBody">
                       <p class="metaSmall groupsHint">Defaults come from Company Matcher. The employee is added to these groups on approval.</p>
-                      <div id="onboardingGroupsList" class="snipeitSelectedList"></div>
+                      <div id="onboardingGroupsList" class="inventorySelectedList"></div>
                     </div>
                   </section>
                 </div>
@@ -646,17 +646,17 @@
                       <p class="metaSmall">Steps waiting for the user to appear in another system</p>
                     </div>
                     <div class="formSectionBody">
-                      <div id="taskSnipeitJobsBlock" class="settingsSubsection hidden">
-                        <h4>Snipe-IT assign</h4>
-                        <div id="taskSnipeitJobsList" class="snipeitPendingList"></div>
+                      <div id="taskInventoryJobsBlock" class="settingsSubsection hidden">
+                        <h4><span data-inventory-label>Inventory</span> assign</h4>
+                        <div id="taskInventoryJobsList" class="inventoryPendingList"></div>
                       </div>
                       <div id="taskObjectIdJobsBlock" class="settingsSubsection hidden">
                         <h4>Object ID lookup (PTO)</h4>
-                        <div id="taskObjectIdJobsList" class="snipeitPendingList"></div>
+                        <div id="taskObjectIdJobsList" class="inventoryPendingList"></div>
                       </div>
                       <div id="taskPtoPersonJobsBlock" class="settingsSubsection hidden">
                         <h4>PTO user</h4>
-                        <div id="taskPtoPersonJobsList" class="snipeitPendingList"></div>
+                        <div id="taskPtoPersonJobsList" class="inventoryPendingList"></div>
                       </div>
                     </div>
                   </div>
@@ -729,17 +729,17 @@
                           <span class="optionHint">Remove the selected accounts below</span>
                         </span>
                       </label>
-                      <div id="offboardingAccountsList" class="snipeitAssetList subBlock"></div>
+                      <div id="offboardingAccountsList" class="inventoryAssetList subBlock"></div>
                     </div>
                   </section>
 
-                  <section id="offboardingSnipeitSection" class="formSection hidden">
+                  <section id="offboardingInventorySection" class="formSection hidden">
                     <div class="formSectionHead">
-                      <h3>Snipe-IT assets</h3>
-                      <p class="metaSmall">Assets to check in (the Snipe-IT user is never deleted)</p>
+                      <h3><span data-inventory-label>Inventory</span> assets</h3>
+                      <p id="offboardingInventoryHint" class="metaSmall">Assets to check in</p>
                     </div>
                     <div class="formSectionBody">
-                      <div id="offboardingAssetsList" class="snipeitAssetList"></div>
+                      <div id="offboardingAssetsList" class="inventoryAssetList"></div>
                     </div>
                   </section>
 
@@ -878,7 +878,7 @@
                 <li><span class="envKeys"><code>REDIRECT_URI</code></span><span>SSO callback URL: <strong id="envRedirectUri">-</strong></span></li>
                 <li><span class="envKeys"><code>MAIL_SENDER_UPN</code></span><span>Mailbox that sends mail: <strong id="envMailSender">-</strong></span></li>
                 <li><span class="envKeys"><code>DEFAULT_USAGE_LOCATION</code>, <code>USER_TEMP_PASS</code></span><span>New user defaults</span></li>
-                <li><span class="envKeys"><code>SNIPEIT_URL</code>, <code>SNIPEIT_API_KEY</code>, <code>ZAMMAD_URL</code>, <code>ZAMMAD_API_TOKEN</code>, <code>TEAMS_NOTIFICATIONS_WEBHOOK_URL</code>, <code>PTO_API_*</code></span><span>Integration endpoints and keys (status is shown in each integration section below)</span></li>
+                <li><span class="envKeys"><code>SNIPEIT_URL</code>, <code>SNIPEIT_API_KEY</code>, <code>AMS_URL</code>, <code>AMS_API_KEY</code>, <code>ZAMMAD_URL</code>, <code>ZAMMAD_API_TOKEN</code>, <code>TEAMS_NOTIFICATIONS_WEBHOOK_URL</code>, <code>PTO_API_*</code></span><span>Integration endpoints and keys (status is shown in each integration section below)</span></li>
                 <li><span class="envKeys"><code>API_CLIENTS</code>, <code>API_CLIENT_*_KEY</code></span><span>External API secrets</span></li>
                 <li><span class="envKeys"><code>TEST_RECIPIENT</code></span><span>Debug: send every email to one test address</span></li>
               </ul>
@@ -972,36 +972,53 @@
         </div>
 
         <div class="settingsSection">
-          <h3>Snipe-IT</h3>
-          <div class="field fieldSwitch">
-            <label class="switch">
-              <input id="settingSnipeitEnabled" type="checkbox" />
-              <span class="switchTrack" aria-hidden="true"><span class="switchThumb"></span></span>
-              <span class="switchText">Enable Snipe-IT</span>
-            </label>
+          <h3>Inventory system</h3>
+          <p class="metaSmall">Where devices are assigned on onboarding and checked in on offboarding. One system at a time.</p>
+          <div class="field">
+            <label for="settingInventoryProvider">System</label>
+            <select id="settingInventoryProvider">
+              <option value="">Disabled</option>
+              <option value="snipeit">Snipe-IT</option>
+              <option value="ams">AMS (Asset Management System)</option>
+            </select>
           </div>
-          <div id="snipeitSettingsBody" class="grid2 hidden">
-            <div class="field">
-              <label for="settingSnipeitLaptopPrefix">Laptop prefix</label>
-              <input id="settingSnipeitLaptopPrefix" type="text" placeholder="PC-" />
+          <div id="snipeitSettingsBody" class="hidden">
+            <div class="grid2">
+              <div class="field">
+                <label for="settingSnipeitLaptopPrefix">Laptop prefix</label>
+                <input id="settingSnipeitLaptopPrefix" type="text" placeholder="PC-" />
+              </div>
+              <div class="field">
+                <label for="settingSnipeitMonitorPrefix">Monitor prefix</label>
+                <input id="settingSnipeitMonitorPrefix" type="text" placeholder="MN-" />
+              </div>
             </div>
-            <div class="field">
-              <label for="settingSnipeitMonitorPrefix">Monitor prefix</label>
-              <input id="settingSnipeitMonitorPrefix" type="text" placeholder="MN-" />
+            <div class="restrictedGrid">
+              <div class="settingsRestricted">
+                <div class="restrictedTitle" title="SNIPEIT_URL">Snipe-IT URL</div>
+                <p class="metaSmall" data-env-status="snipeitConfigured">Configured in <code>.env</code></p>
+              </div>
+              <div class="settingsRestricted">
+                <div class="restrictedTitle" title="SNIPEIT_API_KEY">Snipe-IT API key</div>
+                <p class="metaSmall" data-env-status="snipeitConfigured">Configured in <code>.env</code></p>
+              </div>
             </div>
           </div>
-          <div class="restrictedGrid">
-            <div class="settingsRestricted">
-              <div class="restrictedTitle" title="SNIPEIT_URL">Snipe-IT URL</div>
-              <p class="metaSmall" data-env-status="snipeitConfigured">Configured in <code>.env</code></p>
-            </div>
-            <div class="settingsRestricted">
-              <div class="restrictedTitle" title="SNIPEIT_API_KEY">Snipe-IT API key</div>
-              <p class="metaSmall" data-env-status="snipeitConfigured">Configured in <code>.env</code></p>
+          <div id="amsSettingsBody" class="hidden">
+            <p class="metaSmall">Devices are picked by type: Laptop = every PC (mini PCs too), Monitor = monitors. Offboarding takes back everything the person holds (assets go to "In storage", accessories are returned).</p>
+            <div class="restrictedGrid">
+              <div class="settingsRestricted">
+                <div class="restrictedTitle" title="AMS_URL">AMS URL</div>
+                <p class="metaSmall" data-env-status="amsConfigured">Configured in <code>.env</code></p>
+              </div>
+              <div class="settingsRestricted">
+                <div class="restrictedTitle" title="AMS_API_KEY">AMS API key</div>
+                <p class="metaSmall" data-env-status="amsConfigured">Configured in <code>.env</code></p>
+              </div>
             </div>
           </div>
-          <div id="snipeitSettingsDisabled" class="companyMatcherEmpty">
-            Snipe-IT is disabled. Enable it to use asset discovery and deferred assignment.
+          <div id="inventorySettingsDisabled" class="companyMatcherEmpty">
+            No inventory system is used. Pick one to use asset discovery and deferred assignment.
           </div>
         </div>
 
@@ -1078,15 +1095,15 @@
           </div>
         </div>
 
-        <div id="snipeitPendingSection" class="settingsSection hidden">
+        <div id="inventoryPendingSection" class="settingsSection hidden">
           <div class="settingsSectionRow">
             <h3>Pending assign tasks</h3>
             <div class="pendingHeaderActions">
-              <button id="viewAllSnipeitTasksBtn" type="button" class="ghost small">View all</button>
-              <button id="refreshSnipeitTasksBtn" type="button" class="ghost small">Refresh</button>
+              <button id="viewAllInventoryTasksBtn" type="button" class="ghost small">View all</button>
+              <button id="refreshInventoryTasksBtn" type="button" class="ghost small">Refresh</button>
             </div>
           </div>
-          <div id="snipeitPendingTasks" class="snipeitPendingList"></div>
+          <div id="inventoryPendingTasks" class="inventoryPendingList"></div>
         </div>
 
         <div id="objectIdPendingSection" class="settingsSection hidden">
@@ -1098,7 +1115,7 @@
             </div>
           </div>
           <p class="metaSmall">Users not yet visible in the PTO tenant (e.g. waiting for cross-tenant sync) are re-checked automatically.</p>
-          <div id="objectIdPendingJobs" class="snipeitPendingList"></div>
+          <div id="objectIdPendingJobs" class="inventoryPendingList"></div>
         </div>
 
         <div class="settingsSection">
@@ -1121,19 +1138,19 @@
       </div>
     </div>
 
-    <div id="snipeitAllTasksModal" class="modal hidden" aria-hidden="true">
-      <div id="snipeitAllTasksModalOverlay" class="modalOverlay"></div>
-      <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="snipeitAllTasksModalTitle">
+    <div id="inventoryAllTasksModal" class="modal hidden" aria-hidden="true">
+      <div id="inventoryAllTasksModalOverlay" class="modalOverlay"></div>
+      <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="inventoryAllTasksModalTitle">
         <div class="modalHeader">
           <div>
-            <h3 id="snipeitAllTasksModalTitle">All Snipe-IT assign tasks</h3>
+            <h3 id="inventoryAllTasksModalTitle">All inventory assign tasks</h3>
             <p class="metaSmall">Pending, completed and failed tasks</p>
           </div>
-          <button id="snipeitAllTasksModalClose" class="modalClose" type="button" aria-label="Close">
+          <button id="inventoryAllTasksModalClose" class="modalClose" type="button" aria-label="Close">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
         </div>
-        <div id="snipeitAllTasksList" class="snipeitPendingList"></div>
+        <div id="inventoryAllTasksList" class="inventoryPendingList"></div>
       </div>
     </div>
 
@@ -1149,7 +1166,7 @@
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
         </div>
-        <div id="objectIdAllJobsList" class="snipeitPendingList"></div>
+        <div id="objectIdAllJobsList" class="inventoryPendingList"></div>
       </div>
     </div>
 
@@ -1255,27 +1272,27 @@
       </div>
     </div>
 
-    <div id="snipeitAssetModal" class="modal hidden" aria-hidden="true">
-      <div id="snipeitAssetModalOverlay" class="modalOverlay"></div>
-      <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="snipeitAssetModalTitle">
+    <div id="inventoryAssetModal" class="modal hidden" aria-hidden="true">
+      <div id="inventoryAssetModalOverlay" class="modalOverlay"></div>
+      <div class="modalContent" role="dialog" aria-modal="true" aria-labelledby="inventoryAssetModalTitle">
         <div class="modalHeader">
           <div>
-            <h3 id="snipeitAssetModalTitle">Choose asset</h3>
+            <h3 id="inventoryAssetModalTitle">Choose asset</h3>
             <p class="metaSmall">Only free assets are listed (prefix and Ready to Deploy filter)</p>
           </div>
-          <button id="snipeitAssetModalClose" class="modalClose" type="button" aria-label="Close">
+          <button id="inventoryAssetModalClose" class="modalClose" type="button" aria-label="Close">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
         </div>
         <div class="field">
-          <label for="snipeitAssetSearch" class="srOnly">Filter in list</label>
-          <input id="snipeitAssetSearch" type="search" class="searchInput" placeholder="Filter by asset tag, model, notes" />
+          <label for="inventoryAssetSearch" class="srOnly">Filter in list</label>
+          <input id="inventoryAssetSearch" type="search" class="searchInput" placeholder="Filter by asset tag, model, notes" />
         </div>
-        <div id="snipeitAssetList" class="snipeitAssetList managerList"></div>
+        <div id="inventoryAssetList" class="inventoryAssetList managerList"></div>
         <div class="actions">
-          <p id="snipeitAssetModalStatus" class="meta actionsStatus" aria-live="polite"></p>
-          <button id="snipeitAssetCancelBtn" class="ghost" type="button">Cancel</button>
-          <button id="snipeitAssetApplyBtn" class="primary" type="button">Apply selection</button>
+          <p id="inventoryAssetModalStatus" class="meta actionsStatus" aria-live="polite"></p>
+          <button id="inventoryAssetCancelBtn" class="ghost" type="button">Cancel</button>
+          <button id="inventoryAssetApplyBtn" class="primary" type="button">Apply selection</button>
         </div>
       </div>
     </div>

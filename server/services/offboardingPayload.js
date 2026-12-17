@@ -15,6 +15,7 @@ function buildOffboardingTaskPayload(payload = {}) {
   const sendLicenseCancelEmail = payload.sendLicenseCancelEmail !== false;
   const accountsToDelete = Array.isArray(payload.accountsToDelete) ? payload.accountsToDelete : [];
   const assetsToCheckin = Array.isArray(payload.assetsToCheckin) ? payload.assetsToCheckin : [];
+  const accessoriesToReturn = Array.isArray(payload.accessoriesToReturn) ? payload.accessoriesToReturn : [];
   const legacyMail = payload.email && typeof payload.email === "object" ? payload.email : {};
   const licenseCancelMail = payload.licenseCancelMail || legacyMail || {};
   return {
@@ -34,7 +35,8 @@ function buildOffboardingTaskPayload(payload = {}) {
     },
     user,
     accountsToDelete,
-    assetsToCheckin
+    assetsToCheckin,
+    accessoriesToReturn
   };
 }
 

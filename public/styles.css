@@ -2177,16 +2177,16 @@ body[data-theme="light"] .logoDark { display: none !important; }
 }
 
 /* Lists inside cards and modals */
-.snipeitSelectedList,
-.snipeitPendingList,
-.snipeitAssetList,
+.inventorySelectedList,
+.inventoryPendingList,
+.inventoryAssetList,
 .mentionList {
   display: grid;
   gap: 8px;
 }
 
-.snipeitSelectedItem,
-.snipeitPendingItem {
+.inventorySelectedItem,
+.inventoryPendingItem {
   padding: 10px 12px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
@@ -2194,19 +2194,19 @@ body[data-theme="light"] .logoDark { display: none !important; }
   min-width: 0;
 }
 
-.snipeitPendingItem {
+.inventoryPendingItem {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
 }
 
-.snipeitPendingItem details summary {
+.inventoryPendingItem details summary {
   cursor: pointer;
   margin-top: 4px;
 }
 
-/* Background jobs (Snipe-IT assign, Object ID lookup, PTO user):
+/* Background jobs (inventory assign, Object ID lookup, PTO user):
    wait = still trying, ok = done, bad = gave up / failed */
 .jobRow {
   border-left-width: 3px;
@@ -2307,7 +2307,7 @@ body[data-theme="light"] .logoDark { display: none !important; }
   overflow-wrap: anywhere;
 }
 
-.snipeitAssetItem {
+.inventoryAssetItem {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 12px;
@@ -2320,20 +2320,20 @@ body[data-theme="light"] .logoDark { display: none !important; }
   transition: border-color 140ms var(--ease), background-color 140ms var(--ease);
 }
 
-.snipeitAssetItem:hover {
+.inventoryAssetItem:hover {
   background: var(--surface-2);
 }
 
-.snipeitAssetItem:has(input:checked) {
+.inventoryAssetItem:has(input:checked) {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
 
-.snipeitAssetItem input[type="checkbox"] {
+.inventoryAssetItem input[type="checkbox"] {
   margin-top: 2px;
 }
 
-.snipeitAssetItem .line2 {
+.inventoryAssetItem .line2 {
   margin-top: 4px;
   font-size: 12px;
   color: var(--text-3);

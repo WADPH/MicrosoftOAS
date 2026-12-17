@@ -1,8 +1,9 @@
 const { getSettings } = require("./settingsService");
+const { httpError, requestJson } = require("./inventoryHttp");
 
-// Enabled flag and asset-tag prefixes come from Settings; SNIPEIT_URL / SNIPEIT_API_KEY stay in .env
+// The inventory system and the asset-tag prefixes come from Settings; SNIPEIT_URL / SNIPEIT_API_KEY stay in .env
 function isEnabled() {
-  return getSettings().integrations.snipeit.enabled;
+  return getSettings().integrations.inventory.provider === "snipeit";
 }
 
 function getBaseUrl() {
@@ -15,9 +16,7 @@ function getApiKey() {
 
 function assertEnabled() {
   if (!isEnabled()) {
-    const error = new Error("Snipe-IT integration is disabled");
-    error.status = 400;
-    throw error;
+    throw httpError(400, "Snipe-IT integration is disabled");
   }
 }
 
@@ -25,9 +24,7 @@ function assertConfigured() {
   const baseUrl = getBaseUrl();
   const apiKey = getApiKey();
   if (!baseUrl || !apiKey) {
-    const error = new Error("SNIPEIT_URL or SNIPEIT_API_KEY is not configured");
-    error.status = 400;
-    throw error;
+    throw httpError(400, "SNIPEIT_URL or SNIPEIT_API_KEY is not configured", { retryable: true });
   }
   return { baseUrl, apiKey };
 }
@@ -38,6 +35,14 @@ function isReadyToDeploy(statusLabel) {
   return raw.includes("ready") && raw.includes("deploy");
 }
 
+function messageText(messages) {
+  if (!messages) return "";
+  if (typeof messages === "string") return messages;
+  if (Array.isArray(messages)) return messages.map(messageText).filter(Boolean).join("; ");
+  if (typeof messages === "object") return Object.values(messages).map(messageText).filter(Boolean).join("; ");
+  return String(messages);
+}
+
 function normalizeHardware(item) {
   const assignedTo = item?.assigned_to;
   const statusLabel =
@@ -46,7 +51,10 @@ function normalizeHardware(item) {
   return {
     id: Number(item?.id),
     asset_tag: String(item?.asset_tag || "").trim(),
+    name: String(item?.name || "").trim(),
     model: String(item?.model?.name || item?.model_number || item?.model || "").trim(),
+    category: String(item?.category?.name || "").trim(),
+    serial: String(item?.serial || "").trim(),
     notes: String(item?.notes || "").trim(),
     companyName: String(item?.company?.name || item?.company || "").trim(),
     assigned_to: assignedTo || null,
@@ -54,35 +62,46 @@ function normalizeHardware(item) {
   };
 }
 
+/** The asset as OAS stores it (inventoryAsset shape). */
+function toInventoryAsset(item, type = "") {
+  return {
+    provider: "snipeit",
+    id: item.id,
+    asset_tag: item.asset_tag,
+    type,
+    name: item.name,
+    model: item.model,
+    category: item.category,
+    serial: item.serial,
+    notes: item.notes,
+    companyName: item.companyName
+  };
+}
+
 async function snipeitRequest(method, endpoint, body) {
   assertEnabled();
   const { baseUrl, apiKey } = assertConfigured();
 
-  const response = await fetch(`${baseUrl}/api/v1${endpoint}`, {
+  const { json } = await requestJson("Snipe-IT", `${baseUrl}/api/v1${endpoint}`, {
     method,
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      Accept: "application/json",
-      "Content-Type": "application/json"
-    },
-    body: body ? JSON.stringify(body) : undefined
+    apiKey,
+    body,
+    pickMessage: (data, raw) => messageText(data?.messages) || data?.message || raw
   });
 
-  const raw = await response.text();
-  let json = {};
-  try {
-    json = raw ? JSON.parse(raw) : {};
-  } catch {
-    json = {};
-  }
-
-  if (!response.ok) {
-    const error = new Error(json?.messages || json?.message || raw || `Snipe-IT request failed (${response.status})`);
-    error.status = response.status;
-    throw error;
+  // Snipe-IT answers 200 with { status: "error" } when it refuses e.g. a checkout
+  if (json && json.status === "error") {
+    throw httpError(422, messageText(json.messages) || "Snipe-IT refused the request");
   }
 
   return json;
+}
+
+function getPrefixForType(type) {
+  const { laptopPrefix, monitorPrefix } = getSettings().integrations.snipeit;
+  if (type === "laptop") return laptopPrefix;
+  if (type === "monitor") return monitorPrefix;
+  return "";
 }
 
 async function getAssetsByPrefix(prefix, limit = 200) {
@@ -100,6 +119,14 @@ async function getAssetsByPrefix(prefix, limit = 200) {
     .filter((item) => item.assigned_to == null)
     .filter((item) => isReadyToDeploy(item.status_label))
     .sort((a, b) => String(b.asset_tag || "").localeCompare(String(a.asset_tag || ""), undefined, { numeric: true, sensitivity: "base" }));
+}
+
+/** Free assets of a kind (laptop / monitor), picked by the prefix set in Settings. */
+async function listAvailableAssets(type) {
+  const prefix = getPrefixForType(type);
+  if (!prefix) throw httpError(400, `Unknown asset type: ${type}`);
+  const rows = await getAssetsByPrefix(prefix, 500);
+  return rows.map((item) => toInventoryAsset(item, type));
 }
 
 async function getAssetByTag(assetTag) {
@@ -131,9 +158,7 @@ async function assignAsset(assetId, userId) {
   const hardwareId = Number(assetId);
   const targetUser = Number(userId);
   if (!Number.isFinite(hardwareId) || !Number.isFinite(targetUser)) {
-    const error = new Error("Invalid assetId or userId");
-    error.status = 400;
-    throw error;
+    throw httpError(400, "Invalid assetId or userId");
   }
 
   return snipeitRequest("POST", `/hardware/${hardwareId}/checkout`, {
@@ -142,15 +167,26 @@ async function assignAsset(assetId, userId) {
   });
 }
 
-function normalizeAssignedAsset(item) {
-  const normalized = normalizeHardware(item);
-  return {
-    id: normalized.id,
-    asset_tag: normalized.asset_tag,
-    model: normalized.model,
-    notes: normalized.notes,
-    companyName: normalized.companyName
-  };
+/**
+ * Resolves who gets the assets; null while the user is not in Snipe-IT yet (it syncs new users
+ * on its own schedule), so the assign job waits and tries again.
+ */
+async function findAssignee(email) {
+  const user = await getUserByEmail(email);
+  return user?.id ? { userId: Number(user.id) } : null;
+}
+
+/** Checks one asset out to the assignee found by findAssignee. */
+async function checkoutAsset(asset, assignee) {
+  let assetId = Number(asset?.id);
+  if (!Number.isFinite(assetId) && asset?.asset_tag) {
+    const found = await getAssetByTag(asset.asset_tag);
+    assetId = Number(found?.id);
+  }
+  if (!Number.isFinite(assetId)) {
+    throw httpError(404, `Asset ${asset?.asset_tag || "unknown"} was not found in Snipe-IT`);
+  }
+  await assignAsset(assetId, assignee.userId);
 }
 
 async function getAssignedAssetsByEmail(email) {
@@ -160,7 +196,10 @@ async function getAssignedAssetsByEmail(email) {
   try {
     const data = await snipeitRequest("GET", `/users/${encodeURIComponent(String(user.id))}/assets`);
     const rows = Array.isArray(data?.rows) ? data.rows : Array.isArray(data) ? data : [];
-    return rows.map(normalizeAssignedAsset).filter((item) => Number.isFinite(item.id) && item.asset_tag);
+    return rows
+      .map(normalizeHardware)
+      .filter((item) => Number.isFinite(item.id) && item.asset_tag)
+      .map((item) => toInventoryAsset(item));
   } catch (error) {
     if (Number(error.status || 0) !== 404) throw error;
   }
@@ -170,42 +209,24 @@ async function getAssignedAssetsByEmail(email) {
   return rows
     .map(normalizeHardware)
     .filter((item) => Number(item?.assigned_to?.id) === Number(user.id))
-    .map((item) => ({
-      id: item.id,
-      asset_tag: item.asset_tag,
-      model: item.model,
-      notes: item.notes,
-      companyName: item.companyName
-    }));
+    .map((item) => toInventoryAsset(item));
 }
 
 async function checkinAsset(assetId) {
   const hardwareId = Number(assetId);
   if (!Number.isFinite(hardwareId)) {
-    const error = new Error("Invalid assetId");
-    error.status = 400;
-    throw error;
+    throw httpError(400, "Invalid assetId");
   }
   return snipeitRequest("POST", `/hardware/${hardwareId}/checkin`, {});
 }
 
-function getSnipeitConfig() {
-  const { snipeit } = getSettings().integrations;
-  return {
-    enabled: snipeit.enabled,
-    url: getBaseUrl(),
-    laptopPrefix: snipeit.laptopPrefix,
-    monitorPrefix: snipeit.monitorPrefix
-  };
-}
-
 module.exports = {
   isEnabled,
-  getSnipeitConfig,
-  getAssetsByPrefix,
-  getAssetByTag,
-  getUserByEmail,
-  assignAsset,
+  getBaseUrl,
+  getPrefixForType,
+  listAvailableAssets,
+  findAssignee,
+  checkoutAsset,
   getAssignedAssetsByEmail,
   checkinAsset,
   assertEnabled
